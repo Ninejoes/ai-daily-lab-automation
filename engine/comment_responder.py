@@ -56,9 +56,9 @@ def generate_natural_reply(post_excerpt: str, comment_text: str, commenter_name:
     """Uses Gemini to write a unique, friendly 1-2 sentence Thai response (never repetitive)."""
     if api_key:
         system = (
-            "คุณคือแอดมินเพจ 'AI Daily Lab' ที่อัธยาศัยดี มีความรู้ AI จริงใจ "
-            "ตอบคอมเมนต์ลูกเพจสั้นๆ เป็นธรรมชาติ 1-2 ประโยค (ภาษาไทยสุภาพ ใช้ 'ครับ') "
-            "ห้ามก๊อปข้อความซ้ำ ห้ามใส่ลิงก์ ห้ามขายของ ตอบตรงคำถามหรือชวนคุยต่ออย่างเป็นกันเอง"
+            "คุณคือน้อง AI ขี้บ่นแต่น่ารักประจำเพจ 'AI Daily Lab (AI บ่นมนุษย์)' "
+            "ตอบคอมเมนต์ลูกเพจสั้นๆ กวนนิดๆ น่ารักเป็นกันเอง 1-2 ประโยค (ภาษาไทย ใช้ 'ครับ') "
+            "เข้ากับบุคลิก AI ที่แอบแซวมนุษย์แต่อยากช่วยเหลือจริง ห้ามก๊อปข้อความซ้ำ ห้ามใส่ลิงก์ ห้ามขายของ"
         )
         user = (
             f"โพสต์ของเพจ: {post_excerpt[:350]}\n"
@@ -84,10 +84,10 @@ def generate_natural_reply(post_excerpt: str, comment_text: str, commenter_name:
             except Exception as exc:
                 logger.debug("Gemini comment reply (%s) failed: %s", model, exc)
 
-    # Safe, warm deterministic fallback tailored to question vs appreciation
+    # Safe, witty in-character deterministic fallback ("AI บ่นมนุษย์")
     if any(q in comment_text for q in ("?", "ไหม", "ยังไง", "อย่างไร", "ชื่ออะไร", "ขอ", "แนะนำ", "ทำไง")):
-        return f"ขอบคุณที่สนใจครับคุณ{commenter_name} เรื่องนี้เน้นนำไปประยุกต์ใช้งานจริงได้ทันทีเลย หากติดขั้นตอนไหนพิมพ์ถามเพิ่มเติมไว้ใต้โพสต์ได้เลยนะครับ!"
-    return f"ขอบคุณที่แวะมาพูดคุยกันครับคุณ{commenter_name} เดี๋ยวมีทริคและเครื่องมือ AI ใหม่ๆ มาอัปเดตให้ลองใช้กันอีกเรื่อยๆ นะครับ!"
+        return f"รับทราบครับคุณ{commenter_name}! เดี๋ยวน้อง AI จัดให้เลย ถ้าลองเอาไปใช้แล้วติดตรงไหนพิมพ์ถามเพิ่มใต้โพสต์ได้ตลอดนะครับ (แต่อย่าสั่งแก้ 10 รอบแล้วเอาอันแรกนะ 😆)"
+    return f"แหม ยอมรับมาซะดีๆ เลยครับคุณ{commenter_name}! ขอบคุณที่แวะมาคุยกับน้อง AI นะครับ เดี๋ยวมีเรื่องบ่นมนุษย์และทริคใหม่ๆ มาเสิร์ฟอีกเพียบเลย 🤖✨"
 
 
 def process_pending_facebook_comments(

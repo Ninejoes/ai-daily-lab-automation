@@ -1,3 +1,25 @@
 {
-  "posted": []
+  "posted": [
+    {
+      "title": "ถามมนุษย์หน่อย พวกคุณจะพิมพ์คำว่า ขอบคุณ กับ AI ทำไม ในเมื่อพิมพ์เสร็จปุ๊บ ก็สั่งงานใหม่ต่อทันที",
+      "mode": "photo-news",
+      "source_url": "evergreen://rant-thank-you-loop",
+      "facebook": "published_prior",
+      "published_at": "2026-12-03T09:00:00+07:00"
+    },
+    {
+      "title": "17:10 น. แล้ว มนุษย์กำลังเก็บกระเป๋ากลับบ้าน ส่วน AI เพิ่งโดนสั่งสรุปไฟล์ 40 หน้าภายใน 5 นาที",
+      "mode": "photo-news",
+      "source_url": "evergreen://rant-1710-deadline",
+      "facebook": "published_prior",
+      "published_at": "2026-12-03T14:00:00+07:00"
+    },
+    {
+      "title": "เคยไหม สั่ง AI เจนรูปตัวเองทีไร หน้าเปลี่ยนเป็นคนละคนทุกที 5 กฎเหล็กให้ AI จำหน้าเป๊ะ",
+      "mode": "reel",
+      "source_url": "evergreen://consistent-ai-characters",
+      "facebook": "published_prior",
+      "published_at": "2026-12-03T20:00:00+07:00"
+    }
+  ]
 }

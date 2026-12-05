@@ -1,0 +1,110 @@
+"""Facebook-only publisher for AI Daily Lab (Photo Posts & Reels) + Telegram status alerts."""
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+
+import requests
+
+from engine.ai_content_writer import AILabPost
+
+logger = logging.getLogger(__name__)
+GRAPH_VERSION = "v27.0"
+
+
+def _meta_safe_title(title: str, max_chars: int = 65, max_bytes: int = 180) -> str:
+    cleaned = " ".join(title.replace(";", " ").replace("/", " ").split())
+    out = ""
+    for ch in cleaned[:max_chars]:
+        if len((out + ch).encode("utf-8")) > max_bytes:
+            break
+        out += ch
+    return out.strip()
+
+
+def publish_fb_photo_post(image_path: Path, post: AILabPost) -> str:
+    page_id = os.environ.get("FB_PAGE_ID", "").strip()
+    token = os.environ.get("FB_PAGE_TOKEN", "").strip()
+    if not (page_id and token):
+        return "skipped"
+
+    url = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
+    with image_path.open("rb") as fh:
+        r = requests.post(
+            url,
+            data={"caption": post.caption, "published": "true", "access_token": token},
+            files={"source": (image_path.name, fh, "image/png")},
+            timeout=60,
+        )
+    if not r.ok:
+        raise RuntimeError(f"FB Photo Post failed ({r.status_code}): {r.text[:300]}")
+    pid = r.json().get("post_id") or r.json().get("id") or ""
+    return f"https://www.facebook.com/{pid}" if pid else "published"
+
+
+def publish_fb_reel(video_path: Path, post: AILabPost) -> str:
+    page_id = os.environ.get("FB_PAGE_ID", "").strip()
+    token = os.environ.get("FB_PAGE_TOKEN", "").strip()
+    if not (page_id and token):
+        return "skipped"
+
+    start_url = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/video_reels"
+    sr = requests.post(start_url, data={"upload_phase": "START", "access_token": token}, timeout=30)
+    if not sr.ok:
+        raise RuntimeError(f"FB Reel START failed ({sr.status_code}): {sr.text[:300]}")
+    sd = sr.json()
+    vid, up_url = sd.get("video_id"), sd.get("upload_url")
+    if not (vid and up_url):
+        raise RuntimeError(f"FB Reel START missing video_id/upload_url: {sd}")
+
+    vbytes = video_path.read_bytes()
+    ur = requests.post(
+        up_url,
+        headers={
+            "Authorization": f"OAuth {token}",
+            "offset": "0",
+            "file_size": str(len(vbytes)),
+            "Content-Type": "application/octet-stream",
+        },
+        data=vbytes,
+        timeout=300,
+    )
+    if not ur.ok:
+        raise RuntimeError(f"FB Reel upload failed ({ur.status_code}): {ur.text[:300]}")
+
+    fin_data = {
+        "upload_phase": "FINISH",
+        "video_id": vid,
+        "video_state": "PUBLISHED",
+        "title": _meta_safe_title(post.title),
+        "description": post.caption,
+        "access_token": token,
+    }
+    fr = requests.post(start_url, data=fin_data, timeout=30)
+    if not fr.ok and "1363143" in fr.text:
+        fin_data.pop("title", None)
+        fr = requests.post(start_url, data=fin_data, timeout=30)
+    if not fr.ok:
+        raise RuntimeError(f"FB Reel FINISH failed ({fr.status_code}): {fr.text[:300]}")
+    pid = fr.json().get("post_id") or fr.json().get("video_id") or vid
+    return f"https://www.facebook.com/{pid}"
+
+
+def notify_telegram_status(title: str, mode: str, fb_url: str) -> None:
+    bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not (bot and chat):
+        return
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{bot}/sendMessage",
+            json={
+                "chat_id": chat,
+                "text": f"🤖 [AI Daily Lab | {mode}] โพสต์ลง Facebook แล้ว:\n{title}\n📘 {fb_url}",
+                "disable_web_page_preview": True,
+            },
+            timeout=12,
+        )
+    except Exception as exc:
+        logger.debug("Telegram notification skipped: %s", exc)

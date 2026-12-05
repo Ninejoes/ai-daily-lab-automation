@@ -1,0 +1,102 @@
+name: AI Daily Lab Facebook Publisher
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Slot mode (photo-news, photo-prompt, or reel)'
+        type: choice
+        options:
+          - photo-news
+          - photo-prompt
+          - reel
+        default: photo-news
+        required: true
+      topic:
+        description: 'Optional custom AI topic'
+        required: false
+        default: ''
+      publish:
+        description: 'Publish to AI Daily Lab Facebook Page'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-daily-lab-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render-and-publish-ai-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install ffmpeg if missing
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo timeout 420 apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
+            sudo timeout 420 apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version >/dev/null
+
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Run AI Daily Lab Publisher
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          TOPIC_ARG=()
+          if [ -n "${{ inputs.topic }}" ]; then
+            TOPIC_ARG=(--topic "${{ inputs.topic }}")
+          fi
+          PUB_ARG=()
+          if [ "${{ inputs.publish }}" = "true" ]; then
+            PUB_ARG=(--publish)
+          fi
+          .venv/bin/python main.py --mode "${{ inputs.mode }}" "${TOPIC_ARG[@]}" "${PUB_ARG[@]}"
+
+      - name: Upload preview artifact when not publishing
+        if: inputs.publish != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-daily-lab-preview
+          path: |
+            outputs/*.png
+            outputs/*.mp4
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Record published topic to Git history
+        if: inputs.publish == true
+        run: |
+          if [ -n "$(git status --porcelain history/posted_items.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add history/posted_items.json
+            git commit -m "chore: record AI Daily Lab post [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
+      - name: Clean temporary outputs
+        if: always()
+        run: rm -rf outputs

@@ -1,1 +1,60 @@
-name: init
+name: Facebook Comment Auto-Responder (Anti-Spam)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run without posting replies'
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    # Poll safely every 30 min during Thai active daytime (08:30 - 23:30 ICT)
+    - cron: '*/30 1-16 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-daily-lab-comment-reply
+  cancel-in-progress: false
+
+jobs:
+  reply-facebook-comments:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install lightweight HTTP client
+        run: python -m pip install --quiet requests
+
+      - name: Reply safely to unanswered legitimate Facebook comments
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          DRY_ARG=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            DRY_ARG="--dry-run"
+          fi
+          python main.py --mode reply-comments $DRY_ARG
+
+      - name: Persist replied comment ledger
+        run: |
+          if [ -n "$(git status --porcelain history/replied_comments.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add history/replied_comments.json
+            git commit -m "chore: record replied Facebook comments [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi

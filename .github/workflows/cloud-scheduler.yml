@@ -1,0 +1,100 @@
+name: AI Daily Lab 24/7 Cloud Scheduler
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Watchdog ticks ~45 min before each Bangkok slot (09:00, 14:00, 20:00 ICT)
+    - cron: '15 1 * * *'
+    - cron: '15 6 * * *'
+    - cron: '15 12 * * *'
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: ai-daily-lab-cloud-scheduler
+  cancel-in-progress: false
+
+jobs:
+  cloud-timer-relay:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Calculate next Bangkok slot & relay cleanly
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - << 'PY'
+          import datetime
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+
+          repo = os.environ["REPO"]
+          now = datetime.datetime.now(datetime.timezone.utc)
+          bkk_now = now + datetime.timedelta(hours=7)
+          print(f"[AI Daily Lab Scheduler] Bangkok now: {bkk_now.strftime('%Y-%m-%d %H:%M:%S')} ICT", flush=True)
+
+          # 3 non-spam daily slots ICT: 09:00 photo-news, 14:00 photo-prompt, 20:00 reel
+          slot_specs_utc = [
+              (2, 0, "photo-news"),
+              (7, 0, "photo-prompt"),
+              (13, 0, "reel"),
+          ]
+          candidates = []
+          for day_offset in (0, 1):
+              base_date = (now + datetime.timedelta(days=day_offset)).date()
+              for h, m, mode in slot_specs_utc:
+                  dt = datetime.datetime(base_date.year, base_date.month, base_date.day, h, m, 0, tzinfo=datetime.timezone.utc)
+                  if (dt - now).total_seconds() > 45:
+                      candidates.append((dt, mode))
+          candidates.sort(key=lambda x: x[0])
+          next_slot, next_mode = candidates[0]
+          wait_seconds = int((next_slot - now).total_seconds())
+          bkk_slot = next_slot + datetime.timedelta(hours=7)
+          print(f"[AI Daily Lab Scheduler] Next slot: {bkk_slot.strftime('%H:%M')} ICT ({next_mode}) in {wait_seconds}s", flush=True)
+
+          def sleep_with_heartbeat(total_secs: int) -> None:
+              remaining = max(0, int(total_secs))
+              while remaining > 0:
+                  step = min(300, remaining)
+                  time.sleep(step)
+                  remaining -= step
+                  if remaining > 0:
+                      print(f"[Heartbeat] {remaining}s left...", flush=True)
+
+          MAX_LEG_SECONDS = 3600
+          if wait_seconds > MAX_LEG_SECONDS:
+              sleep_with_heartbeat(MAX_LEG_SECONDS)
+              subprocess.run(["gh", "workflow", "run", "cloud-scheduler.yml", "--repo", repo], check=True)
+              sys.exit(0)
+
+          sleep_with_heartbeat(wait_seconds)
+
+          now_ts = int(time.time())
+          out = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/actions/workflows/publish-ai-lab.yml/runs?per_page=5"],
+              text=True,
+          )
+          runs = json.loads(out).get("workflow_runs", [])
+          recent_active = any(
+              r.get("created_at")
+              and (now_ts - int(datetime.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).timestamp())) < 1800
+              and (r.get("status") in ("in_progress", "queued") or r.get("conclusion") == "success")
+              for r in runs
+          )
+          if not recent_active:
+              subprocess.run(
+                  ["gh", "workflow", "run", "publish-ai-lab.yml", "-f", f"mode={next_mode}", "-f", "publish=true", "--repo", repo],
+                  check=True,
+              )
+              print(f"[AI Daily Lab Scheduler] Triggered publish-ai-lab ({next_mode})!", flush=True)
+
+          time.sleep(60)
+          subprocess.run(["gh", "workflow", "run", "cloud-scheduler.yml", "--repo", repo], check=True)
+          PY

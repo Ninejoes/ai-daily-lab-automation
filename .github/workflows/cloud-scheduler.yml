@@ -3,9 +3,10 @@ name: AI Daily Lab 24/7 Cloud Scheduler
 on:
   workflow_dispatch:
   schedule:
-    # Watchdog ticks ~45 min before each Bangkok slot (09:00, 14:00, 20:00 ICT)
+    # Watchdog ticks ~45 min before each Bangkok slot (09:00 photo, 12:30 reel, 16:00 photo, 20:00 reel ICT)
     - cron: '15 1 * * *'
-    - cron: '15 6 * * *'
+    - cron: '45 4 * * *'
+    - cron: '15 8 * * *'
     - cron: '15 12 * * *'
 
 permissions:
@@ -40,10 +41,12 @@ jobs:
           bkk_now = now + datetime.timedelta(hours=7)
           print(f"[AI Daily Lab Scheduler] Bangkok now: {bkk_now.strftime('%Y-%m-%d %H:%M:%S')} ICT", flush=True)
 
-          # 3 non-spam daily slots ICT: 09:00 photo-news, 14:00 photo-prompt, 20:00 reel
+          # 4 balanced daily slots ICT (2 Photo Posts + 2 Reels, zero spam):
+          # 09:00 photo-news, 12:30 reel, 16:00 photo-prompt, 20:00 reel
           slot_specs_utc = [
               (2, 0, "photo-news"),
-              (7, 0, "photo-prompt"),
+              (5, 30, "reel"),
+              (9, 0, "photo-prompt"),
               (13, 0, "reel"),
           ]
           candidates = []

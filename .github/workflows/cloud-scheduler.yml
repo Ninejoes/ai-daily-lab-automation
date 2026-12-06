@@ -2,12 +2,7 @@ name: AI Daily Lab 24/7 Cloud Scheduler
 
 on:
   workflow_dispatch:
-  schedule:
-    # Watchdog ticks ~45 min before each Bangkok slot (09:00 photo, 12:30 reel, 16:00 photo, 20:00 reel ICT)
-    - cron: '15 1 * * *'
-    - cron: '45 4 * * *'
-    - cron: '15 8 * * *'
-    - cron: '15 12 * * *'
+  # Direct daily publishing runs natively on schedule in publish-ai-lab.yml (no GH_PAT relay needed)
 
 permissions:
   contents: read

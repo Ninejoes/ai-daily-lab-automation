@@ -1,6 +1,12 @@
 name: AI Daily Lab Facebook Publisher
 
 on:
+  schedule:
+    # 4 balanced daily slots ICT: 09:00 photo-news, 12:30 reel, 16:00 photo-prompt, 20:00 reel
+    - cron: '0 2 * * *'
+    - cron: '30 5 * * *'
+    - cron: '0 9 * * *'
+    - cron: '0 13 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -64,18 +70,33 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
+          EFF_MODE="${{ inputs.mode }}"
+          SHOULD_PUBLISH="${{ inputs.publish }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SHOULD_PUBLISH="true"
+            BKK_HOUR=$(TZ="Asia/Bangkok" date +%H)
+            if (( 10#$BKK_HOUR < 11 )); then
+              EFF_MODE="photo-news"
+            elif (( 10#$BKK_HOUR < 15 )); then
+              EFF_MODE="reel"
+            elif (( 10#$BKK_HOUR < 18 )); then
+              EFF_MODE="photo-prompt"
+            else
+              EFF_MODE="reel"
+            fi
+          fi
           TOPIC_ARG=()
           if [ -n "${{ inputs.topic }}" ]; then
             TOPIC_ARG=(--topic "${{ inputs.topic }}")
           fi
           PUB_ARG=()
-          if [ "${{ inputs.publish }}" = "true" ]; then
+          if [ "$SHOULD_PUBLISH" = "true" ]; then
             PUB_ARG=(--publish)
           fi
-          .venv/bin/python main.py --mode "${{ inputs.mode }}" "${TOPIC_ARG[@]}" "${PUB_ARG[@]}"
+          .venv/bin/python main.py --mode "$EFF_MODE" "${TOPIC_ARG[@]}" "${PUB_ARG[@]}"
 
       - name: Upload preview artifact when not publishing
-        if: inputs.publish != true
+        if: github.event_name == 'workflow_dispatch' && inputs.publish != true
         uses: actions/upload-artifact@v4
         with:
           name: ai-daily-lab-preview
@@ -86,7 +107,7 @@ jobs:
           retention-days: 1
 
       - name: Record published topic to Git history
-        if: inputs.publish == true
+        if: github.event_name == 'schedule' || inputs.publish == true
         run: |
           if [ -n "$(git status --porcelain history/posted_items.json)" ]; then
             git config user.name "github-actions[bot]"

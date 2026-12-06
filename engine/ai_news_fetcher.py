@@ -180,19 +180,31 @@ CURATED_PROMPT_PLAYBOOKS: list[dict[str, Any]] = [
 ]
 
 _WIKIPEDIA_TOPICS: dict[str, str] = {
-    "openai": "OpenAI",
-    "chatgpt": "ChatGPT",
-    "gemini": "Google_AI",
-    "google": "Google_AI",
-    "claude": "Anthropic",
-    "anthropic": "Anthropic",
+    "headache": "Headache",
+    "coffee": "Coffee",
+    "alarm_clock": "Alarm_clock",
+    "midnight": "Midnight",
+    "office": "Office",
+    "laptop": "Laptop",
+    "openai": "Data_center",
+    "chatgpt": "Laptop",
+    "gemini": "Googleplex",
+    "google": "Googleplex",
+    "claude": "Server_(computing)",
+    "anthropic": "Server_(computing)",
     "nvidia": "Nvidia",
     "chip": "Integrated_circuit",
-    "robot": "Robotics",
-    "coding": "Software_engineering",
-    "agent": "Intelligent_agent",
+    "robot": "Robot",
+    "coding": "Laptop",
+    "software_engineering": "Laptop",
+    "artificial_intelligence": "Data_center",
+    "chatbot": "Smartphone",
+    "agent": "Office",
     "video": "Video_production",
-    "voice": "Speech_synthesis",
+    "voice": "Microphone",
+    "spreadsheet": "Office",
+    "search_engine": "Laptop",
+    "workflow_automation": "Server_(computing)",
 }
 
 
@@ -354,20 +366,23 @@ def download_best_ai_photo(article_url: str, rss_img: str, keyword_text: str, ou
         except Exception:
             continue
 
-    # Wikipedia PageImage accurate fallback
+    # Wikipedia PageImage accurate fallback (prioritize explicit wiki_query token first)
     low = keyword_text.lower()
-    wiki_title = next((val for k, val in _WIKIPEDIA_TOPICS.items() if k in low), "Artificial_intelligence")
+    wiki_title = next((val for k, val in _WIKIPEDIA_TOPICS.items() if k in low), "Laptop")
     try:
         wr = requests.get(
             WIKIPEDIA_API,
             headers={"User-Agent": "AIDailyLabBot/1.0"},
-            params={"action": "query", "titles": wiki_title, "prop": "pageimages", "piprop": "thumbnail|original", "pithumbsize": "1280", "format": "json"},
+            params={"action": "query", "titles": f"{wiki_title}|Laptop|Office", "prop": "pageimages", "piprop": "thumbnail|original", "pithumbsize": "1280", "format": "json"},
             timeout=10,
         )
         if wr.ok:
-            for p in wr.json().get("query", {}).get("pages", {}).values():
+            pages = list(wr.json().get("query", {}).get("pages", {}).values())
+            # Prefer matching requested title before fallback Laptop/Office
+            pages.sort(key=lambda p: 0 if p.get("title", "").replace(" ", "_").lower() == wiki_title.lower() else 1)
+            for p in pages:
                 src = str(((p.get("thumbnail") or p.get("original") or {}).get("source")) or "")
-                if src.startswith("http"):
+                if src.startswith("http") and ".svg" not in src.lower():
                     ir = requests.get(src, headers={"User-Agent": "AIDailyLabBot/1.0"}, timeout=12)
                     if ir.ok and len(ir.content) > 12_000:
                         with Image.open(BytesIO(ir.content)) as im:

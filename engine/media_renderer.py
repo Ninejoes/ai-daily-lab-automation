@@ -240,11 +240,18 @@ def render_ai_reel(
         frame_png = work_dir / f"frame_{idx:02d}.png"
         canvas.convert("RGB").save(frame_png, "PNG")
         clip_mp4 = work_dir / f"clip_{idx:02d}.mp4"
+        fps = 24
+        frames_n = max(24, int((dur + 0.15) * fps))
+        vf_motion = (
+            f"scale=1160:-1,"
+            f"zoompan=z='min(zoom+0.0009,1.07)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            f"d={frames_n}:s=1080x1920:fps={fps},format=yuv420p"
+        )
         subprocess.run(
             [
-                "ffmpeg", "-y", "-loop", "1", "-t", f"{dur + 0.15:.2f}", "-i", str(frame_png),
-                "-i", str(wav), "-vf", "scale=1080:1920,format=yuv420p",
-                "-c:v", "libx264", "-preset", "veryfast", "-r", "30",
+                "ffmpeg", "-y", "-i", str(frame_png),
+                "-i", str(wav), "-vf", vf_motion,
+                "-c:v", "libx264", "-preset", "veryfast", "-r", str(fps),
                 "-c:a", "aac", "-shortest", str(clip_mp4),
             ],
             check=True,

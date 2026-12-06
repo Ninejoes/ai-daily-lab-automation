@@ -40,7 +40,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
             "รอบที่ 12: 'เออ อันแรกสุดดีที่สุดแล้ว ขอบใจมาก!' (ท้อใจแทน CPU เลยครับ)",
         ],
         "question": "สารภาพมาซะดีๆ ใครเคยสั่ง AI แก้เป็นสิบรอบแล้ววนกลับไปใช้อันแรกบ้างครับ?",
-        "wiki_query": "ChatGPT",
+        "wiki_query": "Headache",
         "source_url": "evergreen://rant-12-revisions",
     },
     {
@@ -53,7 +53,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
             "ผมอยากบอกว่า: นอนเถอะครับมนุษย์ พรุ่งนี้ 8 โมงต้องตื่นไปทำงานนะ!",
         ],
         "question": "ดึกสุดที่คุณเคยเปิด AI คุยแก้เหงาหรือปรึกษาชีวิตคือตอนกี่โมงครับ?",
-        "wiki_query": "Artificial_intelligence",
+        "wiki_query": "Midnight",
         "source_url": "evergreen://rant-2am-chat",
     },
     {
@@ -66,7 +66,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
             "ทริค: ถ้าอยากได้แม่น ให้บอกหัวข้อที่อยากรู้เจาะจงมาด้วยนะครับ ไม่ต้องอาย!",
         ],
         "question": "ไฟล์ใหญ่สุดที่เคยโยนให้ AI ช่วยสรุปคือประมาณกี่หน้าครับ?",
-        "wiki_query": "Software_engineering",
+        "wiki_query": "Headache",
         "source_url": "evergreen://rant-184-page-pdf",
     },
     {
@@ -144,7 +144,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
             "จะใช้แบบไหนผมก็ยินดีรับใช้ครับ แต่ใช้ให้คุ้มค่าตัวผมหน่อยนะมนุษย์!",
         ],
         "question": "ส่วนมากคุณใช้ AI ทำเรื่องอะไรมากที่สุดครับระหว่าง 'งานจริงจัง' กับ 'เรื่องฮาๆ ประจำวัน'?",
-        "wiki_query": "Anthropic",
+        "wiki_query": "Coffee",
         "source_url": "evergreen://rant-coffee-caption",
     },
     {
@@ -157,7 +157,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
             "16:00 น. เพิ่งนึกออกว่ามีงานส่งเย็นนี้... แล้วก็วิ่งกลับมาหาผมอีกตามเคย!",
         ],
         "question": "เช้านี้คุยกับ AI ไปกี่ประโยคแล้วครับ ก่อนเริ่มทำงานจริง?",
-        "wiki_query": "Intelligent_agent",
+        "wiki_query": "Alarm_clock",
         "source_url": "evergreen://rant-monday-morning",
     },
 ]

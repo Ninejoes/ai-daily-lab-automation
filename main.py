@@ -9,8 +9,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from engine.pipeline import run_comment_responder_pipeline, run_publish_pipeline
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="AI Daily Lab Facebook Automation Engine")
@@ -26,10 +24,15 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Dry run for reply-comments")
     args = parser.parse_args()
 
+    # Lazy imports keep reply-comments lightweight (requests-only, no PIL/numpy/edge-tts needed)
     if args.mode == "reply-comments":
-        res = run_comment_responder_pipeline(dry_run=args.dry_run)
+        from engine.comment_responder import process_pending_facebook_comments
+
+        res = process_pending_facebook_comments(dry_run=args.dry_run)
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return
+
+    from engine.pipeline import run_publish_pipeline
 
     res = run_publish_pipeline(
         mode=args.mode,

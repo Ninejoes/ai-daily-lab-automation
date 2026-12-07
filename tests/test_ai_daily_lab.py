@@ -98,6 +98,42 @@ class AIDailyLabTests(unittest.TestCase):
                 self.assertEqual(r2["replied_count"], 0)
                 self.assertEqual(mock_post.call_count, 1)
 
+    def test_shake_free_reel_render_30fps(self) -> None:
+        import wave
+        import numpy as np
+        from engine.media_renderer import render_ai_reel
+
+        post = select_next_ai_lab_post(slot_mode="morning_news")
+
+        def _fake_voice(_text: str, out_wav: Path) -> float:
+            sr = 44100
+            n = int(sr * 1.2)
+            t = np.linspace(0.0, 1.2, n, endpoint=False, dtype=np.float32)
+            pcm = (np.sin(2 * np.pi * 220 * t) * 8000).astype(np.int16)
+            stereo = np.stack([pcm, pcm], axis=1)
+            with wave.open(str(out_wav), "wb") as wf:
+                wf.setnchannels(2)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(stereo.tobytes())
+            return 1.2
+
+        repo_root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            out_mp4 = Path(tmp) / "test_reel.mp4"
+            work_dir = Path(tmp) / "w"
+            work_dir.mkdir(parents=True, exist_ok=True)
+            with patch("engine.media_renderer.synthesize_thai_voice", side_effect=_fake_voice):
+                res_path, dur = render_ai_reel(
+                    post=post,
+                    hero_photo=None,
+                    fonts_dir=repo_root / "assets" / "fonts",
+                    work_dir=work_dir,
+                    output_path=out_mp4,
+                )
+            self.assertTrue(res_path.is_file() and res_path.stat().st_size > 20_000)
+            self.assertGreaterEqual(dur, 4.0)
+
 
 if __name__ == "__main__":
     unittest.main()

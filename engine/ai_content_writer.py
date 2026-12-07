@@ -228,6 +228,19 @@ def _build_hashtags(title: str, category: str) -> list[str]:
     return base[:7]
 
 
+def _clean_cut(text: str, limit: int) -> str:
+    s = " ".join((text or "").split()).strip()
+    if len(s) <= limit:
+        return s
+    sp = s[:limit].rfind(" ")
+    if sp >= limit // 2:
+        return s[:sp].strip()
+    cut = limit
+    while cut > limit // 2 and s[cut] in "\u0e30\u0e31\u0e32\u0e33\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a\u0e45\u0e46\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e":
+        cut -= 1
+    return s[:cut].strip()
+
+
 def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
     tags = _build_hashtags(ep["title"], ep["category"])
     bullets = list(ep["bullets"])[:3]
@@ -241,10 +254,10 @@ def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
         + " ".join(tags)
     )
     beats = [
-        AIReelBeat("hook", "AI บ่นมนุษย์", ep["title"][:40], bullets[0][:75], f"ขอพื้นที่ให้ AI บ่นมนุษย์หน่อยครับ! {ep['title']}"),
-        AIReelBeat("scene1", "พฤติกรรมจริง", "สิ่งที่มนุษย์ทำเป็นประจำ", bullets[0][:75], bullets[0]),
-        AIReelBeat("scene2", "ความในใจ AI", "อยากบอกตรงๆ เลยว่า...", bullets[1][:75], f"{bullets[1]} {bullets[2]}"),
-        AIReelBeat("cta", "สารภาพมาเลย", "คอมเมนต์คุยกัน!", q[:75], f"{q} กดติดตาม AI Daily Lab ไว้นะครับ!"),
+        AIReelBeat("hook", "AI บ่นมนุษย์", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"ขอพื้นที่ให้ AI บ่นมนุษย์หน่อยครับ! {ep['title']}"),
+        AIReelBeat("scene1", "พฤติกรรมจริง", "สิ่งที่มนุษย์ทำเป็นประจำ", _clean_cut(bullets[0], 95), bullets[0]),
+        AIReelBeat("scene2", "ความในใจ AI", "อยากบอกตรงๆ เลยว่า...", _clean_cut(bullets[1], 95), f"{bullets[1]} {bullets[2]}"),
+        AIReelBeat("cta", "สารภาพมาเลย", "คอมเมนต์คุยกัน!", _clean_cut(q, 95), f"{q} กดติดตาม AI Daily Lab ไว้นะครับ!"),
     ]
     return AILabPost(
         title=ep["title"],
@@ -325,9 +338,9 @@ def _playbook_to_post(pb: dict[str, Any]) -> AILabPost:
         + " ".join(tags)
     )
     beats = [
-        AIReelBeat("hook", pb["category"].upper(), pb["title"][:38], bullets[0][:75], f"บ่นไปหลายรอบแล้ว วันนี้ขอแจกสูตรใช้งานจริงบ้างครับ! {pb['title']}"),
-        AIReelBeat("step1", "STEP 1", "ตั้งต้นให้ถูกวิธี", bullets[0][:75], bullets[0]),
-        AIReelBeat("step2", "STEP 2 & 3", "ต่อยอดใช้งานจริง", bullets[1][:75], f"{bullets[1]} และ {bullets[2]}"),
+        AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"บ่นไปหลายรอบแล้ว วันนี้ขอแจกสูตรใช้งานจริงบ้างครับ! {pb['title']}"),
+        AIReelBeat("step1", "STEP 1", "ตั้งต้นให้ถูกวิธี", _clean_cut(bullets[0], 95), bullets[0]),
+        AIReelBeat("step2", "STEP 2 & 3", "ต่อยอดใช้งานจริง", _clean_cut(bullets[1], 95), f"{bullets[1]} และ {bullets[2]}"),
         AIReelBeat("cta", "AI DAILY LAB", "เซฟเก็บไว้ใช้เลย", "คอมเมนต์หัวข้อที่อยากให้สอนต่อ!", "ลองเอาไปปรับใช้กับงานวันนี้ดูนะครับ ติดตรงไหนคอมเมนต์ถามไว้ได้เลยครับ"),
     ]
     return AILabPost(

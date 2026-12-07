@@ -26,7 +26,7 @@ from engine.history_store import (
 
 logger = logging.getLogger(__name__)
 
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.1-pro-preview")
+GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview")
 
 # Authentic "AI บ่นมนุษย์" relatable & witty episodes matching AI Daily Lab Facebook persona
 AI_RANT_EPISODES: list[dict[str, Any]] = [

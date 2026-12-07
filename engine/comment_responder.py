@@ -17,7 +17,7 @@ from engine.history_store import load_replied_comments, save_replied_comments
 logger = logging.getLogger(__name__)
 
 GRAPH_VERSION = "v27.0"
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
 MAX_REPLIES_PER_RUN = 5
 
 _SPAM_PATTERNS = (

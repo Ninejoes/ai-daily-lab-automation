@@ -90,6 +90,13 @@
       "source_url": "evergreen://rant-monday-morning",
       "facebook": "https://www.facebook.com/122108231895564709",
       "published_at": "2026-12-08T23:59:48+07:00"
+    },
+    {
+      "title": "ฝันสลายสายแฮกเกอร์! Claude โดนสั่งห้ามช่วยมนุษย์เจาะระบบเข้ารหัสแล้วนะ",
+      "mode": "photo-news",
+      "source_url": "https://techcrunch.com/2026/12/08/anthropic-bans-use-of-claude-to-research-vulnerabilities-in-widely-used-encryption/",
+      "facebook": "https://www.facebook.com/1494281147099957_122108325153564709",
+      "published_at": "2026-12-09T04:08:05+07:00"
     }
   ]
 }

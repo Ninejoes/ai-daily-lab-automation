@@ -31,13 +31,19 @@ def publish_fb_photo_post(image_path: Path, post: AILabPost) -> str:
         return "skipped"
 
     url = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/photos"
-    with image_path.open("rb") as fh:
-        r = requests.post(
-            url,
-            data={"caption": post.caption, "published": "true", "access_token": token},
-            files={"source": (image_path.name, fh, "image/png")},
-            timeout=60,
-        )
+    r = None
+    for attempt in range(1, 4):
+        with image_path.open("rb") as fh:
+            r = requests.post(
+                url,
+                data={"caption": post.caption, "published": "true", "access_token": token},
+                files={"source": (image_path.name, fh, "image/png")},
+                timeout=60,
+            )
+        if r.ok or r.status_code < 500 or attempt >= 3:
+            break
+        logger.warning("FB Photo Post HTTP %s; retrying in %ds...", r.status_code, 10 * attempt)
+        time.sleep(10 * attempt)
     if not r.ok:
         raise RuntimeError(f"FB Photo Post failed ({r.status_code}): {r.text[:300]}")
     pid = r.json().get("post_id") or r.json().get("id") or ""
@@ -105,15 +111,20 @@ def publish_fb_reel(video_path: Path, post: AILabPost) -> str:
 
     if last_err is not None:
         logger.warning("FB Reel failed after 3 attempts (%s); falling back to /{page_id}/videos...", last_err)
-        with video_path.open("rb") as fh:
-            vr = requests.post(
-                f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/videos",
-                data={"description": post.caption, "title": _meta_safe_title(post.title), "published": "true", "access_token": token},
-                files={"source": (video_path.name, fh, "video/mp4")},
-                timeout=300,
-            )
-        if not vr.ok:
-            raise last_err
+        vr = None
+        for host in ("graph-video.facebook.com", "graph.facebook.com"):
+            with video_path.open("rb") as fh:
+                vr = requests.post(
+                    f"https://{host}/{GRAPH_VERSION}/{page_id}/videos",
+                    data={"description": post.caption, "title": _meta_safe_title(post.title), "published": "true", "access_token": token},
+                    files={"source": (video_path.name, fh, "video/mp4")},
+                    timeout=300,
+                )
+            if vr.ok:
+                break
+            logger.warning("Fallback /{page_id}/videos on %s failed (%s): %s", host, vr.status_code, vr.text[:250])
+        if not (vr and vr.ok):
+            raise RuntimeError(f"{last_err} | fallback={vr.status_code if vr else 'none'}: {vr.text[:200] if vr else ''}")
         pid = vr.json().get("id")
 
     return f"https://www.facebook.com/{pid}"

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from pathlib import Path
 
 import requests
@@ -50,44 +51,71 @@ def publish_fb_reel(video_path: Path, post: AILabPost) -> str:
         return "skipped"
 
     start_url = f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/video_reels"
-    sr = requests.post(start_url, data={"upload_phase": "START", "access_token": token}, timeout=30)
-    if not sr.ok:
-        raise RuntimeError(f"FB Reel START failed ({sr.status_code}): {sr.text[:300]}")
-    sd = sr.json()
-    vid, up_url = sd.get("video_id"), sd.get("upload_url")
-    if not (vid and up_url):
-        raise RuntimeError(f"FB Reel START missing video_id/upload_url: {sd}")
-
     vbytes = video_path.read_bytes()
-    ur = requests.post(
-        up_url,
-        headers={
-            "Authorization": f"OAuth {token}",
-            "offset": "0",
-            "file_size": str(len(vbytes)),
-            "Content-Type": "application/octet-stream",
-        },
-        data=vbytes,
-        timeout=300,
-    )
-    if not ur.ok:
-        raise RuntimeError(f"FB Reel upload failed ({ur.status_code}): {ur.text[:300]}")
+    pid = vid = None
+    last_err: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            sr = requests.post(start_url, data={"upload_phase": "START", "access_token": token}, timeout=30)
+            if not sr.ok:
+                raise RuntimeError(f"FB Reel START failed ({sr.status_code}): {sr.text[:300]}")
+            sd = sr.json()
+            vid, up_url = sd.get("video_id"), sd.get("upload_url")
+            if not (vid and up_url):
+                raise RuntimeError(f"FB Reel START missing video_id/upload_url: {sd}")
 
-    fin_data = {
-        "upload_phase": "FINISH",
-        "video_id": vid,
-        "video_state": "PUBLISHED",
-        "title": _meta_safe_title(post.title),
-        "description": post.caption,
-        "access_token": token,
-    }
-    fr = requests.post(start_url, data=fin_data, timeout=30)
-    if not fr.ok and "1363143" in fr.text:
-        fin_data.pop("title", None)
-        fr = requests.post(start_url, data=fin_data, timeout=30)
-    if not fr.ok:
-        raise RuntimeError(f"FB Reel FINISH failed ({fr.status_code}): {fr.text[:300]}")
-    pid = fr.json().get("post_id") or fr.json().get("video_id") or vid
+            ur = requests.post(
+                up_url,
+                headers={
+                    "Authorization": f"OAuth {token}",
+                    "offset": "0",
+                    "file_size": str(len(vbytes)),
+                    "Content-Type": "application/octet-stream",
+                },
+                data=vbytes,
+                timeout=300,
+            )
+            if not ur.ok:
+                raise RuntimeError(f"FB Reel upload failed ({ur.status_code}): {ur.text[:300]}")
+
+            fin_data = {
+                "upload_phase": "FINISH",
+                "video_id": vid,
+                "video_state": "PUBLISHED",
+                "title": _meta_safe_title(post.title),
+                "description": post.caption,
+                "access_token": token,
+            }
+            fr = requests.post(start_url, data=fin_data, timeout=30)
+            if not fr.ok and "1363143" in fr.text:
+                fin_data.pop("title", None)
+                fr = requests.post(start_url, data=fin_data, timeout=30)
+            if not fr.ok:
+                raise RuntimeError(f"FB Reel FINISH failed ({fr.status_code}): {fr.text[:300]}")
+            pid = fr.json().get("post_id") or fr.json().get("video_id") or vid
+            last_err = None
+            break
+        except Exception as exc:
+            last_err = exc
+            if "190" in str(exc) or attempt >= 3:
+                break
+            wait_s = 12 * attempt
+            logger.warning("FB Reel attempt %d/3 failed (%s); retrying in %ds...", attempt, exc, wait_s)
+            time.sleep(wait_s)
+
+    if last_err is not None:
+        logger.warning("FB Reel failed after 3 attempts (%s); falling back to /{page_id}/videos...", last_err)
+        with video_path.open("rb") as fh:
+            vr = requests.post(
+                f"https://graph.facebook.com/{GRAPH_VERSION}/{page_id}/videos",
+                data={"description": post.caption, "title": _meta_safe_title(post.title), "published": "true", "access_token": token},
+                files={"source": (video_path.name, fh, "video/mp4")},
+                timeout=300,
+            )
+        if not vr.ok:
+            raise last_err
+        pid = vr.json().get("id")
+
     return f"https://www.facebook.com/{pid}"
 
 

@@ -2,6 +2,8 @@ name: AI Daily Lab 24/7 Cloud Scheduler
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '45 23 * * *'
   # Direct daily publishing runs natively on schedule in publish-ai-lab.yml (no GH_PAT relay needed)
 
 permissions:

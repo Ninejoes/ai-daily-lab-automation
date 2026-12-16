@@ -1,12 +1,6 @@
 name: AI Daily Lab Facebook Publisher
 
 on:
-  schedule:
-    # 4 balanced daily slots ICT: 09:00 photo-news, 12:30 reel, 16:00 photo-prompt, 20:00 reel
-    - cron: '0 2 * * *'
-    - cron: '30 5 * * *'
-    - cron: '0 9 * * *'
-    - cron: '0 13 * * *'
   workflow_dispatch:
     inputs:
       mode:

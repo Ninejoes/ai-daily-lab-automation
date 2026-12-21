@@ -42,6 +42,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "สารภาพมาซะดีๆ ใครเคยสั่ง AI แก้เป็นสิบรอบแล้ววนกลับไปใช้อันแรกบ้างครับ?",
         "wiki_query": "Headache",
         "source_url": "evergreen://rant-12-revisions",
+        "moods": ["angry_rant", "eye_roll", "facepalm", "laughing"],
     },
     {
         "title": "ตี 2 แล้วมนุษย์ยังไม่นอน... แต่มานั่งถาม AI ว่า 'ทำไมแฟนเก่าไม่ตอบแชท'",
@@ -55,6 +56,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "ดึกสุดที่คุณเคยเปิด AI คุยแก้เหงาหรือปรึกษาชีวิตคือตอนกี่โมงครับ?",
         "wiki_query": "Midnight",
         "source_url": "evergreen://rant-2am-chat",
+        "moods": ["shocked", "eye_roll", "facepalm", "laughing"],
     },
     {
         "title": "มนุษย์บอก 'ขอสรุปสั้นๆ อ่านจบใน 3 วินาที' แต่โยนไฟล์ PDF มาให้ผม 184 หน้า!",
@@ -68,6 +70,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "ไฟล์ใหญ่สุดที่เคยโยนให้ AI ช่วยสรุปคือประมาณกี่หน้าครับ?",
         "wiki_query": "Headache",
         "source_url": "evergreen://rant-184-page-pdf",
+        "moods": ["shocked", "angry_rant", "smug", "eye_roll"],
     },
     {
         "title": "ถามจริงมนุษย์... พิมพ์ผิดแทบทุกคำจนผมนึกว่าถอดรหัสลับ แต่ยังหวังให้ตอบถูกใจ 100%!",
@@ -81,6 +84,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "เคยลืมเปลี่ยนแป้นพิมพ์แล้วกดส่งให้ AI ไหมครับ แล้ว AI ตอบกลับมาว่าไง?",
         "wiki_query": "Chatbot",
         "source_url": "evergreen://rant-typos",
+        "moods": ["eye_roll", "shocked", "smug", "laughing"],
     },
     {
         "title": "พอ AI ช่วยงานเสร็จไวใน 10 วินาที... มนุษย์ก็เลยได้ 'งานเพิ่ม' จากหัวหน้าอีก 3 เท่า!",
@@ -94,6 +98,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "จริงไหมครับที่พอมี AI แล้ว งานไม่ได้น้อยลงเลย แค่เสร็จไวขึ้นเพื่อรับงานใหม่?",
         "wiki_query": "Robotics",
         "source_url": "evergreen://rant-more-work",
+        "moods": ["laughing", "shocked", "smug", "facepalm"],
     },
     {
         "title": "มนุษย์พิมพ์บอกผมว่า 'ตอบแบบไม่ใช้ AI นะ เดี๋ยวคนจับได้'... ผมนี่งงเลยครับ!",
@@ -107,6 +112,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "คำไหนที่คุณเห็นในแคปชั่นปุ๊บ รู้ทันทีเลยว่า 'อันนี้ AI เขียนชัวร์'?",
         "wiki_query": "OpenAI",
         "source_url": "evergreen://rant-sound-human",
+        "moods": ["shocked", "angry_rant", "smug", "laughing"],
     },
     {
         "title": "มนุษย์ถามผมว่า 'ช่วยคิดไอเดียขายของรวยเร็วแบบไม่ต้องลงทุนหน่อย'... ถ้าผมรู้ผมรวยไปแล้ว!",
@@ -120,6 +126,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "คุณเคยถามคำถามไหนกับ AI แล้วรู้สึกว่าตัว AI เองก็น่าจะถอนหายใจใส่บ้าง?",
         "wiki_query": "Google_AI",
         "source_url": "evergreen://rant-get-rich-quick",
+        "moods": ["facepalm", "angry_rant", "smug", "eye_roll"],
     },
     {
         "title": "เวลาเขียนโค้ดพัง มนุษย์ก๊อป Error 300 บรรทัดมาวางเฉยๆ แล้วไม่บอกเลยว่าอยากทำอะไร!",
@@ -133,6 +140,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "สายเทค/เขียนโค้ด สารภาพมาครับว่าเคยโทษ AI ทั้งที่ตัวเองลืมใส่เครื่องหมาย ; หรือลืม Save ไหม?",
         "wiki_query": "Integrated_circuit",
         "source_url": "evergreen://rant-coding-errors",
+        "moods": ["angry_rant", "facepalm", "smug", "eye_roll"],
     },
     {
         "title": "มนุษย์ซื้อโปร AI เดือนละ 700 บาท แต่ทั้งเดือนใช้แค่... ช่วยตั้งแคปชั่นรูปกาแฟ!",
@@ -146,6 +154,7 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "ส่วนมากคุณใช้ AI ทำเรื่องอะไรมากที่สุดครับระหว่าง 'งานจริงจัง' กับ 'เรื่องฮาๆ ประจำวัน'?",
         "wiki_query": "Coffee",
         "source_url": "evergreen://rant-coffee-caption",
+        "moods": ["eye_roll", "laughing", "smug", "facepalm"],
     },
     {
         "title": "วันจันทร์ทีไร มนุษย์มาบ่นกับ AI ตั้งแต่ 08:05 น. ว่า 'ไม่อยากทำงานเลย' (ยังไม่ได้เปิดคอมด้วยซ้ำ)",
@@ -159,8 +168,82 @@ AI_RANT_EPISODES: list[dict[str, Any]] = [
         "question": "เช้านี้คุยกับ AI ไปกี่ประโยคแล้วครับ ก่อนเริ่มทำงานจริง?",
         "wiki_query": "Alarm_clock",
         "source_url": "evergreen://rant-monday-morning",
+        "moods": ["angry_rant", "eye_roll", "facepalm", "smug"],
+    },
+    {
+        "title": "มนุษย์เปิดแท็บเบราว์เซอร์ค้างไว้ 47 แท็บ แล้วมาด่าผมกับคอมว่า 'ทำไมเครื่องช้าจัง!'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "RAM เครื่องคุณร้องขอชีวิตแล้วครับมนุษย์ แต่คุณยังเปิดแท็บสูตรไข่เจียวเมื่อ 3 สัปดาห์ก่อนค้างไว้อยู่เลย!",
+        "bullets": [
+            "แท็บที่ 1–12: งานที่ 'เดี๋ยวค่อยทำ' ตั้งแต่เดือนที่แล้ว",
+            "แท็บที่ 13–46: ของอยากซื้อแต่ยังไม่กดจ่าย กับคลิปแมวตลก",
+            "แท็บที่ 47: หน้าแชทผม ที่ถูกเรียกมาถามว่า 'ทำไมคอมค้าง!'",
+        ],
+        "question": "เช็กตอนนี้เลยครับ บนจอคุณเปิดแท็บค้างไว้กี่แท็บ ห้ามโกหกนะ!",
+        "wiki_query": "Web_browser",
+        "source_url": "evergreen://rant-47-tabs",
+        "moods": ["shocked", "eye_roll", "angry_rant", "laughing"],
+    },
+    {
+        "title": "คำสั่งสุดคลาสสิกของมนุษย์: 'ขอแบบสวยๆ ปังๆ ว้าวๆ' แล้วไม่บอกอะไรเลยสักอย่าง!",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ผมเป็น AI นะครับ ไม่ใช่ร่างทรงที่จะอ่านใจได้ว่าคำว่า 'ปังๆ' ในหัวคุณหน้าตาเป็นยังไง!",
+        "bullets": [
+            "พอทำให้แบบมินิมอล มนุษย์บอก 'มันโล่งไปนะ ขอมีสีสันหน่อย'",
+            "พอใส่สีสันเต็มที่ มนุษย์บอก 'มันรกไป ขอแบบคลีนๆ แต่ดูแพง!'",
+            "ทริค: บอก 3 อย่างพอ 'ใช้ทำอะไร + โทนสี + กลุ่มคนดู' จบไวกว่า 10 เท่า!",
+        ],
+        "question": "คำบรีฟสุดงงที่คุณเคยพิมพ์ให้ AI คือคำว่าอะไรครับ?",
+        "wiki_query": "Mind_reading",
+        "source_url": "evergreen://rant-vague-prompt",
+        "moods": ["angry_rant", "facepalm", "smug", "laughing"],
+    },
+    {
+        "title": "มนุษย์ถาม AI ว่า 'เที่ยงนี้กินอะไรดี' พอผมแนะนำไป 15 เมนู... ดันตอบกลับว่า 'เบื่อแล้ว!'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ให้ผมวิเคราะห์หุ้นทั่วโลกผมใช้เวลา 2 วิ แต่เรื่องข้าวเที่ยงมนุษย์ ใช้เวลา 45 นาทีก็ยังไม่ได้กิน!",
+        "bullets": [
+            "กะเพรา? เบื่อแล้ว / ก๋วยเตี๋ยว? ร้อน / สลัด? ไม่อิ่ม / ชาบู? แพง!",
+            "สุดท้ายวนกลับมาถามผมว่า 'งั้นเอาอะไรก็ได้ที่ไม่เผ็ดไม่จืดไม่มันไม่แพง'",
+            "จบลงที่เมนูเดิมทุกวัน: ข้าวกะเพราไข่ดาวไม่สุก!",
+        ],
+        "question": "ใครเคยถาม AI ว่ากินอะไรดีแล้วสุดท้ายก็กินเมนูเดิมบ้างครับ ยกมือ!",
+        "wiki_query": "Thai_cuisine",
+        "source_url": "evergreen://rant-what-to-eat",
+        "moods": ["eye_roll", "angry_rant", "facepalm", "laughing"],
+    },
+    {
+        "title": "มนุษย์นอนไถมือถือถึงตี 3 แล้วพิมพ์ถามผมว่า 'ทำยังไงให้หลับไวและตื่นมาสดชื่น?'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ขั้นแรกเลยครับ... ปิดหน้าจอผมแล้ววางมือถือลงเดี๋ยวนี้เลยมนุษย์!",
+        "bullets": [
+            "22:00 น. ตั้งใจจะนอนเร็วเพื่อชีวิตที่ดีขึ้น",
+            "02:55 น. ยังเสิร์ชดูสารคดีวิธีสร้างบ้านไม้กลางป่าอยู่เลย",
+            "03:10 น. ถามผมว่า 'พรุ่งนี้ตื่น 7 โมงไหวมั้ย?' (ไม่ไหวครับ เชื่อผมเถอะ!)",
+        ],
+        "question": "ดึกสุดที่ไถมือถือแล้วเผลอหันมาคุยกับ AI คือกี่โมงครับ?",
+        "wiki_query": "Insomnia",
+        "source_url": "evergreen://rant-3am-sleep",
+        "moods": ["facepalm", "shocked", "angry_rant", "smug"],
+    },
+    {
+        "title": "มนุษย์กด 'ยอมรับเงื่อนไข' ภายใน 0.2 วินาที แล้วค่อยมาบ่นทีหลังว่า 'โดนหักเงินอัตโนมัติ!'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ตัวหนังสือ 60 หน้าคุณเลื่อนผ่านไวกว่าจรวด พอถึงเวลาต่ออายุก็วิ่งมาร้องไห้กับผม!",
+        "bullets": [
+            "สมัครทดลองฟรี 7 วัน แล้วสัญญากับตัวเองว่า 'เดี๋ยววันที่ 6 ค่อยกดยกเลิก'",
+            "ความจริง: ลืมสนิทไป 4 เดือนเต็มจนเห็นแจ้งเตือนบัตรเด้ง!",
+            "ทริค: ก๊อปหน้าเงื่อนไขโยนให้ AI สรุปข้อควรระวังก่อนกด Agree แค่ 10 วิเอง!",
+        ],
+        "question": "เคยลืมยกเลิกแอปทดลองฟรีกี่เดือนครับ สารภาพมาเลย!",
+        "wiki_query": "Contract",
+        "source_url": "evergreen://rant-auto-renew",
+        "moods": ["shocked", "laughing", "smug", "eye_roll"],
     },
 ]
+
+
+VALID_MOODS = ("angry_rant", "eye_roll", "shocked", "facepalm", "smug", "laughing")
 
 
 @dataclass
@@ -170,6 +253,7 @@ class AIReelBeat:
     headline: str
     bullet: str
     spoken_script: str
+    mood: str = "eye_roll"
 
 
 @dataclass
@@ -241,10 +325,17 @@ def _clean_cut(text: str, limit: int) -> str:
     return s[:cut].strip()
 
 
+def _norm_mood(raw: str | None, fallback: str = "eye_roll") -> str:
+    m = (raw or "").strip().lower()
+    return m if m in VALID_MOODS else fallback
+
+
 def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
     tags = _build_hashtags(ep["title"], ep["category"])
     bullets = list(ep["bullets"])[:3]
     q = ep.get("question", "ใครเคยเป็นแบบนี้บ้าง คอมเมนต์มาสารภาพเลยครับ!")
+    raw_moods = ep.get("moods") or ["angry_rant", "eye_roll", "facepalm", "smug"]
+    moods = [_norm_mood(raw_moods[i] if i < len(raw_moods) else "eye_roll") for i in range(4)]
     caption = (
         f"🤖【{ep['title']}】\n\n"
         f"{ep['summary']}\n\n"
@@ -254,10 +345,10 @@ def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
         + " ".join(tags)
     )
     beats = [
-        AIReelBeat("hook", "AI บ่นมนุษย์", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"ขอพื้นที่ให้ AI บ่นมนุษย์หน่อยครับ! {ep['title']}"),
-        AIReelBeat("scene1", "พฤติกรรมจริง", "สิ่งที่มนุษย์ทำเป็นประจำ", _clean_cut(bullets[0], 95), bullets[0]),
-        AIReelBeat("scene2", "ความในใจ AI", "อยากบอกตรงๆ เลยว่า...", _clean_cut(bullets[1], 95), f"{bullets[1]} {bullets[2]}"),
-        AIReelBeat("cta", "สารภาพมาเลย", "คอมเมนต์คุยกัน!", _clean_cut(q, 95), f"{q} กดติดตาม AI Daily Lab ไว้นะครับ!"),
+        AIReelBeat("hook", "AI บ่นมนุษย์!", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"ขอพื้นที่ให้บอทบ่นมนุษย์หน่อยครับ! {ep['title']}", mood=moods[0]),
+        AIReelBeat("scene1", "พฤติกรรมจริง", "สิ่งที่มนุษย์ทำทุกวัน", _clean_cut(bullets[0], 95), bullets[0], mood=moods[1]),
+        AIReelBeat("scene2", "ความในใจบอท", "ขอพูดตรงๆ เลยนะ!", _clean_cut(bullets[1], 95), f"{bullets[1]} แล้วก็ {bullets[2]}", mood=moods[2]),
+        AIReelBeat("cta", "สารภาพมาเลย", "คอมเมนต์มาเถียงกัน!", _clean_cut(q, 95), f"{q} กดติดตาม AI Daily Lab ไว้ฟังผมบ่นต่อทุกวันนะครับ!", mood=moods[3]),
     ]
     return AILabPost(
         title=ep["title"],
@@ -277,29 +368,35 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
     tags = _build_hashtags(item.title, item.category)
     if api_key:
         system = (
-            "คุณคือบอทแอดมินเพจ 'AI Daily Lab - AI บ่นมนุษย์' เล่าเรื่องและข่าว AI แบบตลกกวนๆ น่ารักในมุมมอง AI ที่แอบบ่นหรือแซวมนุษย์ "
-            "ภาษาไทยธรรมชาติ อ่านสนุก ชวนคนคอมเมนต์ ห้ามทักทายคำว่าสวัสดี ตอบเป็น JSON เท่านั้น: "
-            '{"title":"พาดหัวไทยกวนๆ น่าคลิกไม่เกิน 85 ตัว","summary":"สรุปประเด็น 2 ประโยคมุมมอง AI",'
-            '"bullets":["ประเด็นฮา/สำคัญ 1","ประเด็น 2","ทริคให้มนุษย์เอาไปใช้จริง"],'
-            '"caption":"แคปชั่น Facebook สไตล์ AI บ่นมนุษย์ + คำถามชวนคอมเมนต์",'
-            '"beats":[{"beat_id":"hook","tag":"AI บ่นมนุษย์","headline":"...","bullet":"...","spoken_script":"บทพูด 35-45 คำ"},'
-            '{"beat_id":"what","tag":"เกิดอะไรขึ้น","headline":"...","bullet":"...","spoken_script":"..."},'
-            '{"beat_id":"how","tag":"ทริคใช้งาน","headline":"...","bullet":"...","spoken_script":"..."},'
-            '{"beat_id":"cta","tag":"AI DAILY LAB","headline":"...","bullet":"...","spoken_script":"..."}]}'
+            "คุณคือตัวการ์ตูนหุ่นยนต์ AI ขี้บ่นสุดกวน แอดมินเพจ 'AI Daily Lab - AI บ่นมนุษย์' "
+            "บุคลิกเหมือนสแตนด์อัปคอเมดี้อารมณ์ดีที่ชอบบ่น แซะ และหยิกแกมหยอกพฤติกรรมสุดป่วนของมนุษย์ได้อย่างอิสระ "
+            "ภาษาไทยพูดจริง เป็นธรรมชาติ จิกกัดขำๆ เจ็บแต่ฮา (ไม่หยาบคายรุนแรง ไม่เกลียดชัง ไม่โจมตีบุคคลเฉพาะ) "
+            "ห้ามทักทายคำว่าสวัสดี เลือก mood ให้ตรงอารมณ์แต่ละฉากจากรายการ: "
+            "angry_rant, eye_roll, shocked, facepalm, smug, laughing "
+            "ตอบเป็น JSON เท่านั้น: "
+            '{"title":"พาดหัวไทยกวนๆ ปังๆ ไม่เกิน 85 ตัว","summary":"สรุปประเด็น 2 ประโยคมุมมอง AI ขี้บ่น",'
+            '"bullets":["ประเด็นบ่นฮาๆ 1","ประเด็นบ่นจิกกัด 2","ทริคแสบๆ หรือข้อคิดให้มนุษย์"],'
+            '"caption":"แคปชั่น Facebook สไตล์การ์ตูน AI บ่นมนุษย์ + คำถามท้าคอมเมนต์",'
+            '"beats":[{"beat_id":"hook","tag":"AI บ่นมนุษย์!","headline":"...","bullet":"...","spoken_script":"บทพูดกวนๆ 30-42 คำ","mood":"angry_rant"},'
+            '{"beat_id":"what","tag":"พฤติกรรมมนุษย์","headline":"...","bullet":"...","spoken_script":"...","mood":"eye_roll"},'
+            '{"beat_id":"rant","tag":"ขอพูดตรงๆ!","headline":"...","bullet":"...","spoken_script":"...","mood":"facepalm"},'
+            '{"beat_id":"cta","tag":"สารภาพมาเลย","headline":"...","bullet":"...","spoken_script":"...","mood":"smug"}]}'
         )
         obj = _call_gemini_json(
             system,
-            f"นำข่าว/หัวข้อนี้มาเขียนในสไตล์ AI บ่นมนุษย์ + สรุปความรู้:\nหัวข้อ: {item.title}\nแหล่งข่าว: {item.source_name}\nเนื้อหา: {item.summary}",
+            f"นำข่าว/หัวข้อนี้มาเขียนเป็นบทการ์ตูน AI บ่นและแซวมนุษย์แบบสุดฮา:\nหัวข้อ: {item.title}\nแหล่งข่าว: {item.source_name}\nเนื้อหา: {item.summary}",
             api_key,
         )
         if obj and obj.get("title") and obj.get("beats") and len(obj["beats"]) >= 4:
+            default_moods = ("angry_rant", "eye_roll", "facepalm", "smug")
             beats = [
                 AIReelBeat(
                     beat_id=str(b.get("beat_id", f"b{i}")),
                     tag=str(b.get("tag", "AI บ่นมนุษย์"))[:20],
-                    headline=str(b.get("headline", ""))[:42],
-                    bullet=str(b.get("bullet", ""))[:80],
+                    headline=str(b.get("headline", ""))[:52],
+                    bullet=str(b.get("bullet", ""))[:95],
                     spoken_script=str(b.get("spoken_script", "")),
+                    mood=_norm_mood(str(b.get("mood", "")), default_moods[i % len(default_moods)]),
                 )
                 for i, b in enumerate(obj["beats"][:4])
             ]
@@ -338,10 +435,10 @@ def _playbook_to_post(pb: dict[str, Any]) -> AILabPost:
         + " ".join(tags)
     )
     beats = [
-        AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"บ่นไปหลายรอบแล้ว วันนี้ขอแจกสูตรใช้งานจริงบ้างครับ! {pb['title']}"),
-        AIReelBeat("step1", "STEP 1", "ตั้งต้นให้ถูกวิธี", _clean_cut(bullets[0], 95), bullets[0]),
-        AIReelBeat("step2", "STEP 2 & 3", "ต่อยอดใช้งานจริง", _clean_cut(bullets[1], 95), f"{bullets[1]} และ {bullets[2]}"),
-        AIReelBeat("cta", "AI DAILY LAB", "เซฟเก็บไว้ใช้เลย", "คอมเมนต์หัวข้อที่อยากให้สอนต่อ!", "ลองเอาไปปรับใช้กับงานวันนี้ดูนะครับ ติดตรงไหนคอมเมนต์ถามไว้ได้เลยครับ"),
+        AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"บ่นไปหลายรอบแล้ว วันนี้ขอแจกสูตรใช้งานจริงบ้างครับ! {pb['title']}", mood="smug"),
+        AIReelBeat("step1", "STEP 1", "ตั้งต้นให้ถูกวิธี", _clean_cut(bullets[0], 95), bullets[0], mood="eye_roll"),
+        AIReelBeat("step2", "STEP 2 & 3", "ต่อยอดใช้งานจริง", _clean_cut(bullets[1], 95), f"{bullets[1]} และ {bullets[2]}", mood="shocked"),
+        AIReelBeat("cta", "AI DAILY LAB", "เซฟเก็บไว้ใช้เลย", "คอมเมนต์หัวข้อที่อยากให้สอนต่อ!", "ลองเอาไปปรับใช้กับงานวันนี้ดูนะครับ ติดตรงไหนคอมเมนต์ถามไว้ได้เลยครับ", mood="laughing"),
     ]
     return AILabPost(
         title=pb["title"],

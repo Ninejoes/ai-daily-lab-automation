@@ -1,9 +1,26 @@
-"""Modern Dark-Tech Photo Card (1080x1350) and Shake-Free 30fps Motion Reel (1080x1920) renderer."""
+"""AI Daily Lab renderer: 30fps Animated Cartoon AI Robot ('AI บ่นมนุษย์') Reels & Photo Cards.
+
+For rant/comedy content (`AI บ่นมนุษย์`), renders a lively, expressive 2D vector cartoon robot
+with true 30fps animation:
+- Audio-envelope-driven lip-sync mouth (closed / small / medium / shout / tongue & teeth)
+- Natural auto-blinking eyes & mood-specific pupils/eyebrows (eye roll, angry glare, shock, smug, laugh)
+- Articulated arm choreography per mood (waving furiously, facepalm, shrugging, hands on hips, belly laugh)
+- Bouncy breathing body motion, swaying spring antenna, pulsing chest voice-meter
+- Pure-vector comic FX (ear steam puffs, red anger vein, '!' marks, sweat drop, twinkling stars, laugh tears)
+- Human-like Gemini 3.8 Flash TTS ('Puck' witty sarcastic bot voice) with Edge-TTS fallback
+- Upbeat playful chiptune/lo-fi synth groove BGM (pure numpy, zero copyright risk)
+
+For non-rant news photo posts, preserves the sleek Dark-Tech Cyber-Slate card layout.
+"""
 from __future__ import annotations
 
 import asyncio
+import base64
+import logging
 import math
+import os
 import subprocess
+import time
 import wave
 from datetime import datetime
 from pathlib import Path
@@ -11,39 +28,165 @@ from zoneinfo import ZoneInfo
 
 import edge_tts
 import numpy as np
+import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from engine.ai_content_writer import AILabPost
 
+logger = logging.getLogger(__name__)
 VOICE_NAME = "th-TH-NiwatNeural"
+GEMINI_TTS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GEMINI_TTS_VOICE = "Puck"
+
+_LEADING_VOWELS = frozenset("เแโใไ")
+_COMBINING_MARKS = frozenset(
+    "\u0e30\u0e31\u0e32\u0e33\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a"
+    "\u0e45\u0e46\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e"
+)
+
+# Mood-specific color themes, backdrop hues, accents, and Thai reaction chips
+MOOD_THEMES: dict[str, dict[str, object]] = {
+    "angry_rant": {
+        "bg_top": (48, 16, 28),
+        "bg_bot": (22, 10, 20),
+        "burst": (239, 68, 68),
+        "accent": (251, 113, 133),
+        "accent2": (251, 146, 60),
+        "eye": (255, 90, 95),
+        "chip": "บ่นแรง!",
+        "speed_lines": True,
+    },
+    "eye_roll": {
+        "bg_top": (20, 28, 62),
+        "bg_bot": (10, 14, 34),
+        "burst": (56, 189, 248),
+        "accent": (56, 189, 248),
+        "accent2": (167, 139, 250),
+        "eye": (56, 224, 255),
+        "chip": "เห้อ...มนุษย์",
+        "speed_lines": False,
+    },
+    "shocked": {
+        "bg_top": (36, 26, 10),
+        "bg_bot": (16, 14, 28),
+        "burst": (250, 204, 21),
+        "accent": (250, 204, 21),
+        "accent2": (251, 146, 60),
+        "eye": (254, 240, 138),
+        "chip": "ห๊ะ?! จริงดิ!",
+        "speed_lines": True,
+    },
+    "facepalm": {
+        "bg_top": (22, 28, 46),
+        "bg_bot": (12, 16, 28),
+        "burst": (129, 140, 248),
+        "accent": (165, 180, 252),
+        "accent2": (96, 165, 250),
+        "eye": (147, 197, 253),
+        "chip": "ท้อใจแทน CPU",
+        "speed_lines": False,
+    },
+    "smug": {
+        "bg_top": (12, 42, 42),
+        "bg_bot": (8, 18, 28),
+        "burst": (45, 212, 191),
+        "accent": (45, 212, 191),
+        "accent2": (250, 204, 21),
+        "eye": (52, 245, 206),
+        "chip": "รู้ทันหรอก!",
+        "speed_lines": False,
+    },
+    "laughing": {
+        "bg_top": (50, 18, 52),
+        "bg_bot": (18, 12, 34),
+        "burst": (236, 72, 153),
+        "accent": (244, 114, 182),
+        "accent2": (253, 224, 71),
+        "eye": (251, 191, 36),
+        "chip": "ขำไม่ไหวแล้ว!",
+        "speed_lines": False,
+    },
+}
 
 
-def _wrap_text(text: str, font: ImageFont.FreeTypeFont, max_w: int, max_lines: int = 3) -> list[str]:
+def _theme(mood: str) -> dict[str, object]:
+    return MOOD_THEMES.get(mood, MOOD_THEMES["eye_roll"])
+
+
+def _segment_thai_tokens(text: str) -> list[str]:
+    """Segments Thai text cleanly without splitting combining marks or leading vowels."""
     raw = " ".join((text or "").split())
     if not raw:
         return []
-    lines: list[str] = []
-    cur = ""
+    try:
+        from pythainlp.tokenize import word_tokenize  # type: ignore
+
+        return [tok for tok in word_tokenize(raw, engine="newmm") if tok]
+    except Exception:
+        pass
+    # Lightweight cluster-safe fallback when pythainlp is absent
+    tokens: list[str] = []
     i = 0
     while i < len(raw):
         ch = raw[i]
-        if font.getlength(cur + ch) <= max_w:
-            cur += ch
+        if ch == " ":
+            tokens.append(" ")
             i += 1
             continue
-        sp = cur.rfind(" ")
-        if sp > len(cur) // 2:
-            lines.append(cur[:sp].strip())
-            cur = cur[sp + 1 :] + ch
-        else:
-            lines.append(cur.strip())
-            cur = ch
+        cluster = ch
         i += 1
+        if ch in _LEADING_VOWELS and i < len(raw) and raw[i] != " ":
+            cluster += raw[i]
+            i += 1
+        while i < len(raw) and raw[i] in _COMBINING_MARKS:
+            cluster += raw[i]
+            i += 1
+        tokens.append(cluster)
+    return tokens
+
+
+def _wrap_text(text: str, font: ImageFont.FreeTypeFont, max_w: int, max_lines: int = 3) -> list[str]:
+    tokens = _segment_thai_tokens(text)
+    if not tokens:
+        return []
+    lines: list[str] = []
+    cur = ""
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if not cur and tok == " ":
+            idx += 1
+            continue
+        candidate = cur + tok
+        if font.getlength(candidate) <= max_w or not cur:
+            cur = candidate
+            idx += 1
+            continue
+        # Never strand lone trailing punctuation (e.g. '!', '?', '…', ')') onto a new line
+        if tok.strip() in ("!", "?", "ๆ", "ฯ", ")", "]", "”", "'", '"', ".", ",") and font.getlength(cur + tok) <= max_w * 1.06:
+            cur += tok
+            idx += 1
+            continue
+        # Prefer breaking at the last whitespace inside cur so Thai words stay intact
+        sp = cur.rfind(" ")
+        if sp > len(cur) // 2 and len(cur[:sp].strip()) >= 6:
+            lines.append(cur[:sp].rstrip())
+            cur = (cur[sp + 1 :] + tok).lstrip()
+        else:
+            lines.append(cur.rstrip())
+            cur = "" if tok == " " else tok
+        idx += 1
         if len(lines) >= max_lines - 1:
-            rem = (cur + raw[i:]).strip()
-            while rem and font.getlength(rem + "…") > max_w and len(rem) > 6:
-                rem = rem[:-1]
-            lines.append((rem + "…") if font.getlength(cur + raw[i:]) > max_w else rem)
+            rem = (cur + "".join(tokens[idx:])).strip()
+            if font.getlength(rem) > max_w:
+                trimmed = rem
+                while len(trimmed) > 6 and font.getlength(trimmed + "…") > max_w:
+                    trimmed = trimmed[:-1]
+                    while trimmed and trimmed[-1] in _LEADING_VOWELS:
+                        trimmed = trimmed[:-1]
+                lines.append(trimmed.rstrip() + "…")
+            elif rem:
+                lines.append(rem)
             return lines[:max_lines]
     if cur.strip():
         lines.append(cur.strip())
@@ -55,12 +198,10 @@ def _draw_tech_grid_bg(w: int, h: int) -> Image.Image:
     bg = Image.new("RGBA", (w, h), (6, 10, 20, 255))
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    # Soft atmospheric radial glows (top-right cyan, mid-left indigo)
     gd.ellipse([w - 640, -180, w + 260, 720], fill=(14, 165, 233, 46))
     gd.ellipse([-260, int(h * 0.36), 540, int(h * 0.36) + 800], fill=(79, 70, 229, 36))
     glow = glow.filter(ImageFilter.GaussianBlur(radius=95))
     bg = Image.alpha_composite(bg, glow)
-
     grid = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(grid)
     for x in range(0, w, 64):
@@ -70,6 +211,751 @@ def _draw_tech_grid_bg(w: int, h: int) -> Image.Image:
     return Image.alpha_composite(bg, grid)
 
 
+def _draw_comic_backdrop(w: int, h: int, mood: str, floor_y: int = 1185) -> Image.Image:
+    """Vibrant comic-studio gradient backdrop with halftone dots & spotlight glow."""
+    th = _theme(mood)
+    top_c: tuple[int, int, int] = th["bg_top"]  # type: ignore[assignment]
+    bot_c: tuple[int, int, int] = th["bg_bot"]  # type: ignore[assignment]
+    burst: tuple[int, int, int] = th["burst"]  # type: ignore[assignment]
+    accent2: tuple[int, int, int] = th["accent2"]  # type: ignore[assignment]
+    spot_cy = floor_y - 255
+
+    # Fast vertical gradient via numpy
+    y = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None, None]
+    t0 = np.array(top_c, dtype=np.float32)[None, None, :]
+    t1 = np.array(bot_c, dtype=np.float32)[None, None, :]
+    rgb = np.clip(t0 * (1.0 - y) + t1 * y, 0, 255).astype(np.uint8)
+    rgb = np.broadcast_to(rgb, (h, w, 3)).copy()
+    canvas = Image.fromarray(rgb, mode="RGB").convert("RGBA")
+
+    # Soft radial spotlight behind robot center
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([w // 2 - 460, spot_cy - 430, w // 2 + 460, spot_cy + 430], fill=(*burst, 72))
+    gd.ellipse([w // 2 - 280, spot_cy - 270, w // 2 + 280, spot_cy + 270], fill=(*accent2, 48))
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=90))
+    canvas = Image.alpha_composite(canvas, glow)
+
+    # Subtle comic halftone dots grid
+    dots = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(dots)
+    step = 48
+    for row, yy in enumerate(range(16, h, step)):
+        off = step // 2 if row % 2 else 0
+        for xx in range(off, w, step):
+            dist = math.hypot(xx - w / 2, yy - spot_cy)
+            r = 4 if dist > 480 else (2 if dist > 300 else 1)
+            alpha = 40 if dist > 480 else 20
+            dd.ellipse([xx - r, yy - r, xx + r, yy + r], fill=(*burst, alpha))
+    canvas = Image.alpha_composite(canvas, dots)
+
+    # Stage floor ellipse cleanly anchored beneath robot feet
+    floor = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(floor)
+    fh = 155 if h >= 1600 else 96
+    fw = 440 if h >= 1600 else 300
+    fd.ellipse([w // 2 - fw, floor_y, w // 2 + fw, floor_y + fh], fill=(*burst, 36), outline=(*burst, 92), width=3)
+    return Image.alpha_composite(canvas, floor)
+
+
+def _star_points(cx: float, cy: float, r_out: float, r_in: float, n: int = 4, rot: float = 0.0) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for i in range(n * 2):
+        r = r_out if i % 2 == 0 else r_in
+        a = rot + i * math.pi / n
+        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+    return pts
+
+
+def _draw_capsule_limb(
+    d: ImageDraw.ImageDraw,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    width: float,
+    fill: tuple[int, int, int, int],
+    outline: tuple[int, int, int, int],
+    border: float = 7.0,
+) -> None:
+    """Draws a smooth comic-inked capsule segment between two points."""
+    x0, y0 = p0
+    x1, y1 = p1
+    dx, dy = x1 - x0, y1 - y0
+    length = math.hypot(dx, dy)
+    if length < 1e-3:
+        r = width / 2 + border
+        d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=outline)
+        ri = width / 2
+        d.ellipse([x0 - ri, y0 - ri, x0 + ri, y0 + ri], fill=fill)
+        return
+    nx, ny = -dy / length, dx / length
+    # Outer ink
+    ro = width / 2 + border
+    poly_o = [
+        (x0 + nx * ro, y0 + ny * ro),
+        (x1 + nx * ro, y1 + ny * ro),
+        (x1 - nx * ro, y1 - ny * ro),
+        (x0 - nx * ro, y0 - ny * ro),
+    ]
+    d.polygon(poly_o, fill=outline)
+    d.ellipse([x0 - ro, y0 - ro, x0 + ro, y0 + ro], fill=outline)
+    d.ellipse([x1 - ro, y1 - ro, x1 + ro, y1 + ro], fill=outline)
+    # Inner fill
+    ri = width / 2
+    poly_i = [
+        (x0 + nx * ri, y0 + ny * ri),
+        (x1 + nx * ri, y1 + ny * ri),
+        (x1 - nx * ri, y1 - ny * ri),
+        (x0 - nx * ri, y0 - ny * ri),
+    ]
+    d.polygon(poly_i, fill=fill)
+    d.ellipse([x0 - ri, y0 - ri, x0 + ri, y0 + ri], fill=fill)
+    d.ellipse([x1 - ri, y1 - ri, x1 + ri, y1 + ri], fill=fill)
+
+
+def _draw_mitten_hand(
+    d: ImageDraw.ImageDraw,
+    pos: tuple[float, float],
+    radius: float,
+    fill: tuple[int, int, int, int],
+    outline: tuple[int, int, int, int],
+    thumb_side: int = 1,
+    border: float = 7.0,
+) -> None:
+    hx, hy = pos
+    ro = radius + border
+    tx, ty = hx + thumb_side * radius * 0.72, hy - radius * 0.25
+    tr = radius * 0.45
+    d.ellipse([tx - tr - border, ty - tr - border, tx + tr + border, ty + tr + border], fill=outline)
+    d.ellipse([hx - ro, hy - ro, hx + ro, hy + ro], fill=outline)
+    d.ellipse([tx - tr, ty - tr, tx + tr, ty + tr], fill=fill)
+    d.ellipse([hx - radius, hy - radius, hx + radius, hy + radius], fill=fill)
+
+
+def _draw_robot_character(
+    *,
+    mood: str,
+    t: float,
+    talk_level: float,
+    out_size: tuple[int, int] = (840, 780),
+) -> Image.Image:
+    """Draws the expressive animated cartoon AI robot sprite (RGBA) with smooth anti-aliasing."""
+    # Draw cleanly at 1.0x logical (840x780) for ultra-fast 30fps? Wait — let's use 1.5x supersampling
+    # for silky crisp cartoon ink outlines while staying super fast!
+    ss = 1.5
+    lw, lh = 840, 780
+    cw, ch = int(lw * ss), int(lh * ss)
+    im = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    def S(v: float) -> float:
+        return v * ss
+
+    def SP(x: float, y: float) -> tuple[float, float]:
+        return (x * ss, y * ss)
+
+    def SB(x0: float, y0: float, x1: float, y1: float) -> list[float]:
+        return [x0 * ss, y0 * ss, x1 * ss, y1 * ss]
+
+    th = _theme(mood)
+    accent: tuple[int, int, int] = th["accent"]  # type: ignore[assignment]
+    accent2: tuple[int, int, int] = th["accent2"]  # type: ignore[assignment]
+    eye_rgb: tuple[int, int, int] = th["eye"]  # type: ignore[assignment]
+    ink = (12, 18, 34, 255)
+    shell = (241, 246, 252, 255)
+    shell_sh = (203, 214, 229, 255)
+    visor_bg = (11, 18, 38, 255)
+    metal = (100, 116, 139, 255)
+    accent_a = (*accent, 255)
+    accent2_a = (*accent2, 255)
+    eye_a = (*eye_rgb, 255)
+
+    # Energy-reactive body motion
+    amp = max(0.0, min(1.0, talk_level))
+    if mood == "angry_rant":
+        bob_y = -abs(math.sin(t * 11.0)) * (12 + 12 * amp)
+        jitter_x = math.sin(t * 36.0) * (4.0 + 5.5 * amp)
+    elif mood == "laughing":
+        bob_y = -abs(math.sin(t * 14.0)) * (16 + 10 * amp)
+        jitter_x = math.sin(t * 18.0) * 3.0
+    elif mood == "shocked":
+        bob_y = -abs(math.sin(t * 8.0)) * (8 + 10 * amp)
+        jitter_x = math.sin(t * 42.0) * (3.5 * (0.5 + amp))
+    elif mood == "facepalm":
+        bob_y = math.sin(t * 2.5) * 6.0 + 8.0
+        jitter_x = math.sin(t * 2.0) * 2.0
+    else:
+        bob_y = math.sin(t * 3.8) * 7.0 - 8.0 * amp
+        jitter_x = math.sin(t * 2.2) * 3.0
+
+    cx = 420.0 + jitter_x
+    hy = 315.0 + bob_y
+    ty = 578.0 + bob_y * 0.55
+
+    # Speed lines radiating behind robot on high-energy moods
+    if th["speed_lines"]:
+        sp_c = (*accent, 85 if mood == "angry_rant" else 75)
+        for i in range(16):
+            ang = i * (2 * math.pi / 16) + math.sin(t * 6.0) * 0.08
+            r0 = 260 + 25 * math.sin(t * 12.0 + i * 1.7)
+            r1 = 370 + 30 * math.cos(t * 9.0 + i)
+            p_a = SP(420 + math.cos(ang) * r0, 380 + math.sin(ang) * r0)
+            p_b = SP(420 + math.cos(ang) * r1, 380 + math.sin(ang) * r1)
+            d.line([p_a, p_b], fill=sp_c, width=max(2, int(S(5))))
+
+    # 1. Soft floor shadow (pulses inverse to bounce height)
+    sh_scale = max(0.75, 1.0 + bob_y * 0.008)
+    d.ellipse(
+        SB(420 - 155 * sh_scale, 718, 420 + 155 * sh_scale, 756),
+        fill=(6, 9, 20, 125),
+    )
+
+    # 2. Cute stubby feet
+    for side in (-1, 1):
+        fx = cx + side * 66
+        d.rounded_rectangle(SB(fx - 40, 668, fx + 40, 728), radius=S(22), fill=metal, outline=ink, width=int(S(7)))
+        d.rounded_rectangle(SB(fx - 30, 706, fx + 30, 720), radius=S(8), fill=accent_a)
+
+    # 3. Torso (chunky rounded cyber chest)
+    d.rounded_rectangle(
+        SB(cx - 122, ty - 95, cx + 122, ty + 102),
+        radius=S(48),
+        fill=shell,
+        outline=ink,
+        width=int(S(8)),
+    )
+    # Torso bottom shading band
+    d.rounded_rectangle(
+        SB(cx - 114, ty + 48, cx + 114, ty + 94),
+        radius=S(28),
+        fill=shell_sh,
+    )
+    # Neck collar
+    d.rounded_rectangle(SB(cx - 60, hy + 132, cx + 60, ty - 78), radius=S(18), fill=metal, outline=ink, width=int(S(7)))
+
+    # Chest Voice Core Panel with live equalizer bars!
+    d.rounded_rectangle(
+        SB(cx - 78, ty - 48, cx + 78, ty + 38),
+        radius=S(20),
+        fill=visor_bg,
+        outline=accent_a,
+        width=int(S(5)),
+    )
+    n_eq = 7
+    eq_w = 12.0
+    eq_gap = 7.0
+    eq_total = n_eq * eq_w + (n_eq - 1) * eq_gap
+    eq_x0 = cx - eq_total / 2
+    for bi in range(n_eq):
+        wv = 0.45 + 0.55 * abs(math.sin(t * 11.0 + bi * 0.85))
+        frac = min(1.0, max(0.18, (0.20 + 0.85 * amp) * wv))
+        bh = frac * 58.0
+        bx = eq_x0 + bi * (eq_w + eq_gap)
+        bcol = accent_a if bi % 2 == 0 else eye_a
+        d.rounded_rectangle(SB(bx, ty - 5 - bh / 2, bx + eq_w, ty - 5 + bh / 2), radius=S(5), fill=bcol)
+
+    # Tiny belt accent lights
+    for li, lx in enumerate((cx - 46, cx, cx + 46)):
+        lcol = accent_a if li == 1 else accent2_a
+        d.ellipse(SB(lx - 8, ty + 62, lx + 8, ty + 78), fill=lcol, outline=ink, width=int(S(3)))
+
+    # 4. Left arm (behind/beside torso; right arm may overlap visor for facepalm!)
+    ls = (cx - 122, ty - 50)
+    rs = (cx + 122, ty - 50)
+
+    def _draw_arm(sh_pt: tuple[float, float], el_pt: tuple[float, float], hd_pt: tuple[float, float], thumb_side: int) -> None:
+        # Shoulder ball joint
+        d.ellipse(SB(sh_pt[0] - 26, sh_pt[1] - 26, sh_pt[0] + 26, sh_pt[1] + 26), fill=accent_a, outline=ink, width=int(S(6)))
+        _draw_capsule_limb(d, SP(*sh_pt), SP(*el_pt), S(32), shell_sh, ink, border=S(6.5))
+        _draw_capsule_limb(d, SP(*el_pt), SP(*hd_pt), S(30), shell, ink, border=S(6.5))
+        _draw_mitten_hand(d, SP(*hd_pt), S(28), accent_a, ink, thumb_side=thumb_side, border=S(6.5))
+
+    if mood == "angry_rant":
+        wL = math.sin(t * 16.0) * 32.0
+        wR = math.sin(t * 16.0 + 1.2) * 32.0
+        _draw_arm(ls, (cx - 210, ty - 110 + wL * 0.4), (cx - 228 + wL * 0.4, ty - 230 + wL), 1)
+        _draw_arm(rs, (cx + 210, ty - 110 - wR * 0.4), (cx + 228 - wR * 0.4, ty - 230 + wR), -1)
+    elif mood == "eye_roll":
+        shrug = math.sin(t * 4.5) * 14.0
+        # Left hand sassily on hip
+        _draw_arm(ls, (cx - 196, ty + 10), (cx - 128, ty + 62), 1)
+        # Right hand gesturing casually up-out
+        _draw_arm(rs, (cx + 204, ty - 20 + shrug * 0.4), (cx + 258, ty - 108 + shrug), -1)
+    elif mood == "shocked":
+        shk = math.sin(t * 28.0) * 9.0
+        _draw_arm(ls, (cx - 215, ty - 75 + shk), (cx - 192, hy + 28 + shk), 1)
+        _draw_arm(rs, (cx + 215, ty - 75 - shk), (cx + 192, hy + 28 - shk), -1)
+    elif mood == "smug":
+        sw = math.sin(t * 4.0) * 6.0
+        _draw_arm(ls, (cx - 204, ty + 6 + sw), (cx - 130, ty + 54), 1)
+        _draw_arm(rs, (cx + 204, ty + 6 - sw), (cx + 130, ty + 54), -1)
+    elif mood == "laughing":
+        j = math.sin(t * 16.0) * 12.0
+        _draw_arm(ls, (cx - 190, ty + 20 + j), (cx - 64, ty + 48 - j * 0.5), 1)
+        _draw_arm(rs, (cx + 190, ty + 20 - j), (cx + 64, ty + 48 + j * 0.5), -1)
+    else:  # facepalm (draw left drooping arm behind head; right facepalm arm after visor!)
+        sw = math.sin(t * 2.5) * 10.0
+        _draw_arm(ls, (cx - 178, ty + 24), (cx - 186 + sw * 0.4, ty + 112), 1)
+
+    # 5. Spring Antenna on top of head
+    ant_sway = math.sin(t * (14.0 if mood == "angry_rant" else 4.2)) * (20.0 if mood == "angry_rant" else 11.0)
+    base_ax, base_ay = cx, hy - 148
+    tip_ax, tip_ay = cx + ant_sway, hy - 224 + abs(ant_sway) * 0.25
+    d.line([SP(base_ax, base_ay), SP(cx + ant_sway * 0.4, hy - 186), SP(tip_ax, tip_ay)], fill=ink, width=int(S(18)))
+    d.line([SP(base_ax, base_ay), SP(cx + ant_sway * 0.4, hy - 186), SP(tip_ax, tip_ay)], fill=metal, width=int(S(9)))
+    # Antenna base mount
+    d.rounded_rectangle(SB(cx - 32, hy - 160, cx + 32, hy - 134), radius=S(12), fill=metal, outline=ink, width=int(S(6)))
+    # Glowing antenna bulb
+    pulse = 1.0 + 0.16 * math.sin(t * 10.0) + 0.18 * amp
+    br = 22.0 * pulse
+    d.ellipse(SB(tip_ax - br - 16, tip_ay - br - 16, tip_ax + br + 16, tip_ay + br + 16), fill=(*accent, 90))
+    d.ellipse(SB(tip_ax - br, tip_ay - br, tip_ax + br, tip_ay + br), fill=accent_a, outline=ink, width=int(S(6)))
+    d.ellipse(SB(tip_ax - br * 0.45, tip_ay - br * 0.5, tip_ax - br * 0.05, tip_ay - br * 0.1), fill=(255, 255, 255, 220))
+
+    # 6. Side Ear-Pods (vent steam during angry_rant!)
+    for side in (-1, 1):
+        ex0 = cx + side * 168 - (24 if side == -1 else 4)
+        ex1 = ex0 + 28
+        d.rounded_rectangle(SB(ex0, hy - 48, ex1, hy + 48), radius=S(14), fill=accent_a, outline=ink, width=int(S(7)))
+        if mood == "angry_rant":
+            # Animated bright white-peach rising steam puffs erupting out from both ears!
+            for pi in range(3):
+                phase = (t * 2.2 + pi * 0.33 + (0.0 if side == -1 else 0.17)) % 1.0
+                sx = cx + side * (198 + phase * 102)
+                sy = hy - 8 - phase * 118
+                sr = 18 + phase * 26
+                alpha = int(250 * (1.0 - phase) ** 0.85)
+                if alpha > 10:
+                    d.ellipse(SB(sx - sr, sy - sr, sx + sr, sy + sr), fill=(255, 245, 245, alpha), outline=(251, 113, 133, alpha), width=max(1, int(S(4))))
+
+    # 7. Head outer shell (big cute chunky TV-robot silhouette)
+    d.rounded_rectangle(
+        SB(cx - 174, hy - 146, cx + 174, hy + 148),
+        radius=S(74),
+        fill=shell,
+        outline=ink,
+        width=int(S(9)),
+    )
+    # Soft lower chin shading rim
+    d.rounded_rectangle(SB(cx - 164, hy + 88, cx + 164, hy + 140), radius=S(42), fill=shell_sh)
+    # Glossy white top shell highlight
+    d.rounded_rectangle(SB(cx - 120, hy - 134, cx + 40, hy - 114), radius=S(10), fill=(255, 255, 255, 225))
+
+    # 8. Dark Glowing Visor Face Screen
+    vx0, vy0, vx1, vy1 = cx - 136, hy - 108, cx + 136, hy + 108
+    d.rounded_rectangle(SB(vx0, vy0, vx1, vy1), radius=S(50), fill=visor_bg, outline=ink, width=int(S(6)))
+    # Subtle inner neon rim
+    d.rounded_rectangle(SB(vx0 + 8, vy0 + 8, vx1 - 8, vy1 - 8), radius=S(44), outline=(*accent, 115), width=int(S(3)))
+
+    # 9. Natural Auto-Blink cycle (~every 2.9s)
+    blink_mod = t % 2.95
+    is_blinking = (mood not in ("laughing", "facepalm")) and (2.78 <= blink_mod <= 2.92)
+
+    ey_y = hy - 22
+    lx_e, rx_e = cx - 58, cx + 58
+
+    # Rosy / angry cheek blush
+    blush_col = (248, 113, 113, 130) if mood == "angry_rant" else ((244, 114, 182, 125) if mood in ("laughing", "smug") else (56, 189, 248, 45))
+    d.ellipse(SB(lx_e - 36, ey_y + 38, lx_e + 12, ey_y + 62), fill=blush_col)
+    d.ellipse(SB(rx_e - 12, ey_y + 38, rx_e + 36, ey_y + 62), fill=blush_col)
+
+    # Eyes
+    if is_blinking:
+        for ex in (lx_e, rx_e):
+            d.rounded_rectangle(SB(ex - 32, ey_y - 5, ex + 32, ey_y + 7), radius=S(6), fill=eye_a)
+    elif mood == "angry_rant":
+        # Fierce slanted glowing eyes + angry furrowed eyebrows
+        for side, ex in ((-1, lx_e), (1, rx_e)):
+            d.ellipse(SB(ex - 30, ey_y - 26, ex + 30, ey_y + 30), fill=eye_a)
+            # Slanted upper eyelid clipping outer->inner downward
+            if side == -1:
+                lid = [SP(ex - 38, ey_y - 34), SP(ex + 38, ey_y - 34), SP(ex + 38, ey_y + 12), SP(ex - 38, ey_y - 18)]
+                d.line([SP(ex - 42, ey_y - 44), SP(ex + 38, ey_y - 12)], fill=(255, 210, 215, 255), width=int(S(11)))
+            else:
+                lid = [SP(ex - 38, ey_y - 34), SP(ex + 38, ey_y - 34), SP(ex + 38, ey_y - 18), SP(ex - 38, ey_y + 12)]
+                d.line([SP(ex + 42, ey_y - 44), SP(ex - 38, ey_y - 12)], fill=(255, 210, 215, 255), width=int(S(11)))
+            d.polygon(lid, fill=visor_bg)
+            # Redraw crisp angry brow on top of clipped lid
+            brow_p0 = SP(ex + side * 42, ey_y - 46)
+            brow_p1 = SP(ex - side * 36, ey_y - 10)
+            d.line([brow_p0, brow_p1], fill=accent2_a, width=int(S(11)))
+    elif mood == "eye_roll":
+        # Pupils rolled noticeably up-right in total exasperation!
+        roll_x = 12.0 + math.sin(t * 2.2) * 4.0
+        roll_y = -13.0
+        for side, ex in ((-1, lx_e), (1, rx_e)):
+            d.ellipse(SB(ex - 31, ey_y - 31, ex + 31, ey_y + 31), fill=(240, 249, 255, 255), outline=eye_a, width=int(S(4)))
+            d.ellipse(SB(ex + roll_x - 14, ey_y + roll_y - 14, ex + roll_x + 14, ey_y + roll_y + 14), fill=visor_bg)
+            d.ellipse(SB(ex + roll_x - 7, ey_y + roll_y - 9, ex + roll_x - 1, ey_y + roll_y - 3), fill=(255, 255, 255, 255))
+            # Half-annoyed flat upper eyelid
+            d.rectangle(SB(ex - 35, ey_y - 36, ex + 35, ey_y - 10), fill=visor_bg)
+            if side == -1:
+                d.line([SP(ex - 32, ey_y - 38), SP(ex + 28, ey_y - 44)], fill=eye_a, width=int(S(9)))
+            else:
+                d.line([SP(ex - 28, ey_y - 54), SP(ex + 32, ey_y - 40)], fill=eye_a, width=int(S(9)))
+    elif mood == "shocked":
+        jx = math.sin(t * 38.0) * 3.0
+        for ex in (lx_e, rx_e):
+            d.ellipse(SB(ex - 36, ey_y - 38, ex + 36, ey_y + 38), fill=(255, 255, 255, 255), outline=eye_a, width=int(S(5)))
+            d.ellipse(SB(ex + jx - 10, ey_y - 10, ex + jx + 10, ey_y + 10), fill=visor_bg)
+            d.line([SP(ex - 30, ey_y - 58), SP(ex + 30, ey_y - 58)], fill=eye_a, width=int(S(9)))
+    elif mood == "smug":
+        for side, ex in ((-1, lx_e), (1, rx_e)):
+            d.ellipse(SB(ex - 30, ey_y - 26, ex + 30, ey_y + 28), fill=eye_a)
+            d.ellipse(SB(ex + 6, ey_y - 10, ex + 26, ey_y + 12), fill=visor_bg)
+            d.rectangle(SB(ex - 34, ey_y - 30, ex + 34, ey_y - 2), fill=visor_bg)
+            if side == -1:
+                d.line([SP(ex - 32, ey_y - 22), SP(ex + 30, ey_y - 30)], fill=accent2_a, width=int(S(9)))
+            else:
+                d.line([SP(ex - 28, ey_y - 42), SP(ex + 34, ey_y - 22)], fill=accent2_a, width=int(S(9)))
+    elif mood == "laughing":
+        # Joyful curved ^ ^ arcs
+        for ex in (lx_e, rx_e):
+            d.arc(SB(ex - 32, ey_y - 26, ex + 32, ey_y + 36), start=200, end=340, fill=eye_a, width=int(S(11)))
+    else:  # facepalm — exhausted drooping left eye (right covered by slapping hand!)
+        d.arc(SB(lx_e - 30, ey_y - 18, lx_e + 30, ey_y + 24), start=15, end=165, fill=eye_a, width=int(S(10)))
+        d.line([SP(lx_e - 32, ey_y - 32), SP(lx_e + 24, ey_y - 16)], fill=accent_a, width=int(S(8)))
+        d.arc(SB(rx_e - 28, ey_y - 18, rx_e + 28, ey_y + 24), start=15, end=165, fill=eye_a, width=int(S(8)))
+
+    # 10. Audio-Envelope-Driven Lip-Sync Mouth!
+    mx, my = cx, hy + 56
+    if amp < 0.18:
+        # Mood idle mouth
+        if mood == "angry_rant":
+            # Jagged annoyed grimace line
+            pts = [SP(mx - 44, my + 8), SP(mx - 22, my - 6), SP(mx, my + 8), SP(mx + 22, my - 6), SP(mx + 44, my + 8)]
+            d.line(pts, fill=eye_a, width=int(S(8)))
+        elif mood == "eye_roll":
+            d.line([SP(mx - 36, my + 4), SP(mx + 36, my - 2)], fill=eye_a, width=int(S(8)))
+        elif mood == "shocked":
+            d.ellipse(SB(mx - 18, my - 20, mx + 18, my + 20), fill=(255, 110, 120, 255), outline=eye_a, width=int(S(5)))
+        elif mood == "smug":
+            d.arc(SB(mx - 38, my - 24, mx + 44, my + 22), start=15, end=150, fill=eye_a, width=int(S(9)))
+        elif mood == "laughing":
+            d.pieslice(SB(mx - 48, my - 30, mx + 48, my + 38), start=0, end=180, fill=(244, 63, 94, 255), outline=eye_a, width=int(S(5)))
+            d.pieslice(SB(mx - 28, my + 4, mx + 28, my + 36), start=0, end=180, fill=(253, 164, 175, 255))
+        else:
+            d.arc(SB(mx - 34, my - 4, mx + 34, my + 34), start=200, end=340, fill=eye_a, width=int(S(8)))
+    else:
+        # Talking lip-sync shapes scaled dynamically by voice energy!
+        open_h = 16.0 + 46.0 * amp
+        open_w = 28.0 + 36.0 * amp
+        if mood in ("angry_rant", "shocked") and amp > 0.55:
+            # Big comic shout box mouth with white upper teeth!
+            d.rounded_rectangle(
+                SB(mx - open_w, my - open_h * 0.55, mx + open_w, my + open_h * 0.65),
+                radius=S(22),
+                fill=(185, 28, 60, 255),
+                outline=(255, 255, 255, 235),
+                width=int(S(4)),
+            )
+            # Upper teeth bar
+            d.rounded_rectangle(
+                SB(mx - open_w + 8, my - open_h * 0.5, mx + open_w - 8, my - open_h * 0.14),
+                radius=S(8),
+                fill=(255, 255, 255, 255),
+            )
+            # Cute tongue bump
+            d.ellipse(
+                SB(mx - open_w * 0.52, my + open_h * 0.08, mx + open_w * 0.52, my + open_h * 0.62),
+                fill=(251, 113, 133, 255),
+            )
+        else:
+            # Rounded talking cartoon D-mouth
+            d.pieslice(
+                SB(mx - open_w, my - open_h * 0.52, mx + open_w, my + open_h * 0.72),
+                start=0,
+                end=180,
+                fill=(190, 24, 93, 255) if mood == "laughing" else (214, 52, 92, 255),
+                outline=eye_a,
+                width=int(S(5)),
+            )
+            if amp > 0.36:
+                d.ellipse(
+                    SB(mx - open_w * 0.48, my + open_h * 0.12, mx + open_w * 0.48, my + open_h * 0.66),
+                    fill=(253, 164, 175, 255),
+                )
+            d.line(
+                [SP(mx - open_w + 4, my - open_h * 0.52 + open_h * 0.62), SP(mx + open_w - 4, my - open_h * 0.52 + open_h * 0.62)],
+                fill=(255, 255, 255, 235),
+                width=int(S(5 if amp > 0.35 else 3)),
+            )
+
+    # Diagonal visor glass gloss streak
+    d.polygon(
+        [SP(vx0 + 36, vy0 + 18), SP(vx0 + 72, vy0 + 18), SP(vx0 + 28, vy0 + 82), SP(vx0 + 14, vy0 + 62)],
+        fill=(255, 255, 255, 34),
+    )
+
+    # Right arm drawn IN FRONT of visor for classic unmistakable facepalm!
+    if mood == "facepalm":
+        bob_p = math.sin(t * 3.5) * 6.0
+        _draw_arm(rs, (cx + 210, ty - 68 + bob_p), (cx + 38, hy - 22 + bob_p), -1)
+
+    # 11. Animated Comic FX Overlay around Head (pure vector, ZERO emoji tofu!)
+    if mood == "angry_rant":
+        # Classic pulsing red cross anger vein on top-right of head!
+        vx, vy = cx + 150, hy - 120
+        vp = 1.0 + 0.22 * abs(math.sin(t * 14.0))
+        vr = 22.0 * vp
+        for qx, qy, st, en in (
+            (vx - vr, vy - vr, 0, 90),
+            (vx + vr, vy - vr, 90, 180),
+            (vx - vr, vy + vr, 270, 360),
+            (vx + vr, vy + vr, 180, 270),
+        ):
+            d.arc(SB(qx - vr * 0.72, qy - vr * 0.72, qx + vr * 0.72, qy + vr * 0.72), start=st, end=en, fill=(244, 63, 94, 255), width=int(S(8)))
+        # Tiny comic lightning bolt left side
+        lb_y = hy - 115 + math.sin(t * 15.0) * 8.0
+        bolt = [SP(cx - 210, lb_y - 34), SP(cx - 186, lb_y - 6), SP(cx - 202, lb_y - 2), SP(cx - 178, lb_y + 34), SP(cx - 212, lb_y + 4), SP(cx - 196, lb_y)]
+        d.polygon(bolt, fill=(250, 204, 21, 255), outline=ink)
+
+    elif mood == "shocked":
+        # Popping golden '!' exclamation marks on both sides
+        for side in (-1, 1):
+            p = 1.0 + 0.16 * math.sin(t * 18.0 + side)
+            ex = cx + side * 226
+            ey = hy - 102 + math.sin(t * 14.0 + side) * 10.0
+            ang_off = side * 14.0
+            d.rounded_rectangle(SB(ex - 11 * p, ey - 58 * p, ex + 11 * p, ey + 6 * p), radius=S(9), fill=(250, 204, 21, 255), outline=ink, width=int(S(5)))
+            d.ellipse(SB(ex - 12 * p, ey + 18 * p, ex + 12 * p, ey + 42 * p), fill=(250, 204, 21, 255), outline=ink, width=int(S(5)))
+            _ = ang_off
+
+    elif mood == "eye_roll":
+        # Three floating sigh dots '...' drifting softly up-right
+        for di in range(3):
+            ph = (t * 0.9 + di * 0.25) % 1.0
+            dx = cx + 196 + di * 28 + ph * 12
+            dy = hy - 78 - ph * 46
+            alpha = int(245 * (1.0 - ph * 0.55))
+            d.ellipse(SB(dx - 11, dy - 11, dx + 11, dy + 11), fill=(*accent, alpha), outline=(12, 18, 34, alpha), width=int(S(4)))
+
+    elif mood == "facepalm":
+        # Glossy sliding blue sweat drop down left temple
+        ph = (t * 0.95) % 1.0
+        sx = cx - 128
+        sy = hy - 86 + ph * 58
+        sa = int(245 * (1.0 - ph * 0.4))
+        drop = [SP(sx, sy - 22), SP(sx + 16, sy + 6), SP(sx + 10, sy + 20), SP(sx - 10, sy + 20), SP(sx - 16, sy + 6)]
+        d.polygon(drop, fill=(96, 165, 250, sa), outline=(12, 18, 34, sa))
+        # Sigh lines on top-left
+        for li in range(3):
+            ly = hy - 140 + li * 16 + ph * 12
+            d.line([SP(cx - 210, ly), SP(cx - 178, ly + 10)], fill=(165, 180, 252, sa), width=int(S(5)))
+
+    elif mood == "smug":
+        # Twinkling 4-point gold stars orbiting head
+        for si, (ox, oy, rad, spd) in enumerate(((-208, -96, 28, 3.2), (212, -88, 24, 3.8), (186, -158, 17, 4.5))):
+            sp_s = 0.65 + 0.45 * abs(math.sin(t * spd + si * 1.4))
+            pts = _star_points(S(cx + ox), S(hy + oy), S(rad * sp_s), S(rad * 0.34 * sp_s), n=4, rot=math.sin(t * 1.5 + si) * 0.25)
+            d.polygon(pts, fill=(253, 224, 71, 255), outline=ink)
+
+    elif mood == "laughing":
+        # Flying cyan laugh-tear drops shooting sideways!
+        for side in (-1, 1):
+            for pi in range(2):
+                ph = (t * 2.1 + pi * 0.5 + (0.0 if side == -1 else 0.25)) % 1.0
+                tx = cx + side * (162 + ph * 115)
+                ty_d = hy - 18 - math.sin(ph * math.pi) * 62 + ph * 34
+                alpha = int(250 * (1.0 - ph * 0.85))
+                if alpha > 12:
+                    d.ellipse(SB(tx - 15, ty_d - 10, tx + 15, ty_d + 10), fill=(56, 224, 255, alpha), outline=(12, 18, 34, alpha), width=int(S(3)))
+        # Bouncing diamond confetti sparkles
+        for ci, (ox, oy, col) in enumerate(((-228, -124, (253, 224, 71, 255)), (226, -132, (244, 114, 182, 255)), (-194, -184, (56, 224, 255, 255)))):
+            cy_c = hy + oy + math.sin(t * 8.0 + ci * 2.1) * 14
+            pts = _star_points(S(cx + ox), S(cy_c), S(16), S(8), n=4, rot=t * 3.0 + ci)
+            d.polygon(pts, fill=col)
+
+    return im.resize(out_size, Image.Resampling.BILINEAR)
+
+
+def _compose_comic_beat_bg(
+    *,
+    post: AILabPost,
+    beat_idx: int,
+    fonts_dir: Path,
+) -> Image.Image:
+    """Renders static comic stage, header, speech bubble & subtitle pill for one beat."""
+    w, h = 1080, 1920
+    beat = post.beats[beat_idx]
+    total_beats = len(post.beats)
+    mood = getattr(beat, "mood", "eye_roll") or "eye_roll"
+    th = _theme(mood)
+    accent: tuple[int, int, int] = th["accent"]  # type: ignore[assignment]
+    accent2: tuple[int, int, int] = th["accent2"]  # type: ignore[assignment]
+    chip_lbl: str = th["chip"]  # type: ignore[assignment]
+    ink = (12, 18, 34, 255)
+
+    canvas = _draw_comic_backdrop(w, h, mood)
+    d = ImageDraw.Draw(canvas)
+
+    f_brand = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 30)
+    f_step = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 24)
+    f_tag = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 26)
+    f_head = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 44)
+    f_bul = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 29)
+    f_sub = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 31)
+    f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 23)
+
+    # 1. Top Header Bar (y=56..118)
+    d.rounded_rectangle([58, 56, 114, 112], radius=14, fill=(*accent, 255), outline=ink, width=4)
+    d.text((71, 63), "AI", font=f_brand, fill=(12, 18, 34, 255))
+    d.text((128, 64), "AI DAILY LAB", font=f_brand, fill=(248, 250, 252, 255))
+
+    # Episode beat pills right-aligned
+    pw, gap = 64, 10
+    total_pw = total_beats * pw + (total_beats - 1) * gap
+    px = w - 58 - total_pw
+    for i in range(total_beats):
+        active = i == beat_idx
+        passed = i < beat_idx
+        bg_c = (*accent, 255) if active else ((*accent, 80) if passed else (15, 23, 42, 220))
+        fg_c = (12, 18, 34, 255) if active else (226, 232, 240, 255)
+        d.rounded_rectangle([px, 60, px + pw, 106], radius=12, fill=bg_c, outline=ink, width=3)
+        lbl = f"0{i + 1}"
+        d.text((px + (pw - f_step.getlength(lbl)) / 2, 66), lbl, font=f_step, fill=fg_c)
+        px += pw + gap
+
+    # 2. Big Crisp Comic Speech Bubble ABOVE Robot (y=148..486) with tail pointing straight down!
+    bx0, by0, bx1, by1 = 58, 148, w - 58, 486
+    # Bold offset comic drop shadow
+    d.rounded_rectangle([bx0 + 10, by0 + 12, bx1 + 10, by1 + 12], radius=34, fill=(5, 8, 18, 210))
+    # Tail shadow
+    d.polygon([(w // 2 - 28 + 10, by1 + 4), (w // 2 + 34 + 10, by1 + 4), (w // 2 + 2 + 10, by1 + 54)], fill=(5, 8, 18, 210))
+    # White comic speech bubble
+    d.rounded_rectangle([bx0, by0, bx1, by1], radius=34, fill=(252, 252, 254, 255), outline=ink, width=7)
+    # Seamless white tail with ink borders on sides
+    d.polygon([(w // 2 - 30, by1 - 5), (w // 2 + 30, by1 - 5), (w // 2, by1 + 50)], fill=(252, 252, 254, 255))
+    d.line([(w // 2 - 30, by1 - 1), (w // 2, by1 + 50), (w // 2 + 30, by1 - 1)], fill=ink, width=7)
+    # Cover interior seam line cleanly
+    d.line([(w // 2 - 24, by1 - 4), (w // 2 + 24, by1 - 4)], fill=(252, 252, 254, 255), width=9)
+
+    # Mood reaction chip + Beat tag chip on top row of speech bubble
+    tag_txt = (beat.tag or "AI บ่นมนุษย์!").strip()
+    tw = int(f_tag.getlength(tag_txt)) + 36
+    d.rounded_rectangle([bx0 + 34, by0 + 28, bx0 + 34 + tw, by0 + 78], radius=14, fill=(*accent, 255), outline=ink, width=4)
+    d.text((bx0 + 52, by0 + 35), tag_txt, font=f_tag, fill=(12, 18, 34, 255))
+
+    cw_chip = int(f_tag.getlength(chip_lbl)) + 34
+    d.rounded_rectangle([bx1 - 34 - cw_chip, by0 + 28, bx1 - 34, by0 + 78], radius=14, fill=(*accent2, 255), outline=ink, width=4)
+    d.text((bx1 - 34 - cw_chip + 17, by0 + 35), chip_lbl, font=f_tag, fill=(12, 18, 34, 255))
+
+    # Punchy headline inside speech bubble
+    hy_cur = by0 + 102
+    head_lines = _wrap_text(beat.headline or post.title, f_head, bx1 - bx0 - 76, max_lines=2)
+    for hl in head_lines:
+        lw = f_head.getlength(hl)
+        d.text(((w - lw) / 2, hy_cur), hl, font=f_head, fill=(15, 23, 42, 255))
+        hy_cur += 58
+
+    # Supporting bullet line below divider
+    bul_txt = (beat.bullet or "").strip()
+    if bul_txt and bul_txt != (beat.headline or "").strip():
+        d.line([(bx0 + 48, hy_cur + 8), (bx1 - 48, hy_cur + 8)], fill=(203, 213, 225, 255), width=3)
+        by_cur = hy_cur + 24
+        for bl in _wrap_text(bul_txt, f_bul, bx1 - bx0 - 84, max_lines=2):
+            if by_cur + 36 <= by1 - 14:
+                lw = f_bul.getlength(bl)
+                d.text(((w - lw) / 2, by_cur), bl, font=f_bul, fill=(51, 65, 85, 255))
+                by_cur += 39
+
+    # 3. Bottom Synced Spoken Subtitle Pill (y=1352..1574, safely above FB Reels UI!)
+    sx0, sy0, sx1, sy1 = 58, 1352, w - 58, 1574
+    d.rounded_rectangle([sx0 + 7, sy0 + 8, sx1 + 7, sy1 + 8], radius=26, fill=(4, 7, 16, 200))
+    d.rounded_rectangle([sx0, sy0, sx1, sy1], radius=26, fill=(12, 18, 36, 240), outline=(*accent, 235), width=5)
+
+    sub_lines = _wrap_text(beat.spoken_script, f_sub, sx1 - sx0 - 68, max_lines=4)
+    line_h = 44
+    total_sh = len(sub_lines) * line_h
+    cy = sy0 + (sy1 - sy0 - total_sh) / 2 - 2
+    for sline in sub_lines:
+        lw = f_sub.getlength(sline)
+        d.text(((w - lw) / 2 + 2, cy + 2), sline, font=f_sub, fill=(0, 0, 0, 175))
+        d.text(((w - lw) / 2, cy), sline, font=f_sub, fill=(255, 255, 255, 255))
+        cy += line_h
+
+    # Footer credit cleanly above progress bar
+    foot = "AI Daily Lab  •  บอทการ์ตูนขี้บ่นประจำวัน"
+    d.text((64, 1648), foot, font=f_meta, fill=(203, 213, 225, 220))
+    return canvas.convert("RGB")
+
+
+def _render_rant_photo_card(
+    *,
+    post: AILabPost,
+    fonts_dir: Path,
+    output_path: Path,
+) -> Path:
+    """Vibrant 1080x1350 comic cartoon AI robot photo card for 'AI บ่นมนุษย์' posts."""
+    w, h = 1080, 1350
+    mood = getattr(post.beats[0], "mood", "angry_rant") if post.beats else "angry_rant"
+    th = _theme(mood)
+    accent: tuple[int, int, int] = th["accent"]  # type: ignore[assignment]
+    accent2: tuple[int, int, int] = th["accent2"]  # type: ignore[assignment]
+    chip_lbl: str = th["chip"]  # type: ignore[assignment]
+    ink = (12, 18, 34, 255)
+
+    canvas = _draw_comic_backdrop(w, h, mood, floor_y=848)
+    d = ImageDraw.Draw(canvas)
+
+    f_badge = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 26)
+    f_bold = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 40)
+    f_bul = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 26)
+    f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 22)
+
+    # Top bar
+    pw = int(f_badge.getlength("AI บ่นมนุษย์!")) + 40
+    d.rounded_rectangle([50, 42, 50 + pw, 94], radius=14, fill=(*accent, 255), outline=ink, width=4)
+    d.text((70, 50), "AI บ่นมนุษย์!", font=f_badge, fill=(12, 18, 34, 255))
+
+    today = datetime.now(ZoneInfo("Asia/Bangkok")).strftime("%d/%m/%Y")
+    top_r = f"AI Daily Lab  •  {today}"
+    d.text((w - 50 - f_meta.getlength(top_r), 54), top_r, font=f_meta, fill=(226, 232, 240, 240))
+
+    # Speech bubble (top half)
+    bx0, by0, bx1, by1 = 50, 118, w - 50, 408
+    d.rounded_rectangle([bx0 + 9, by0 + 10, bx1 + 9, by1 + 10], radius=30, fill=(5, 8, 18, 200))
+    d.rounded_rectangle([bx0, by0, bx1, by1], radius=30, fill=(252, 252, 254, 255), outline=ink, width=6)
+    d.polygon([(w // 2 - 26, by1 - 5), (w // 2 + 26, by1 - 5), (w // 2, by1 + 42)], fill=(252, 252, 254, 255))
+    d.line([(w // 2 - 26, by1 - 1), (w // 2, by1 + 42), (w // 2 + 26, by1 - 1)], fill=ink, width=6)
+    d.line([(w // 2 - 20, by1 - 4), (w // 2 + 20, by1 - 4)], fill=(252, 252, 254, 255), width=8)
+
+    cw_chip = int(f_badge.getlength(chip_lbl)) + 32
+    d.rounded_rectangle([bx1 - 28 - cw_chip, by0 + 22, bx1 - 28, by0 + 68], radius=12, fill=(*accent2, 255), outline=ink, width=3)
+    d.text((bx1 - 28 - cw_chip + 16, by0 + 28), chip_lbl, font=f_badge, fill=(12, 18, 34, 255))
+
+    hy = by0 + 82
+    for hl in _wrap_text(post.title, f_bold, bx1 - bx0 - 76, max_lines=3):
+        d.text((bx0 + 36, hy), hl, font=f_bold, fill=(15, 23, 42, 255))
+        hy += 56
+
+    # Expressive cartoon robot sprite in center-lower hero zone
+    bot = _draw_robot_character(mood=mood, t=0.45, talk_level=0.72, out_size=(540, 502))
+    canvas.alpha_composite(bot, ((w - 540) // 2, 434))
+
+    # Tight, well-proportioned bullets card below robot
+    bullets = [b.strip() for b in (post.bullets or []) if b.strip()][:3]
+    if bullets:
+        wrapped_rows: list[list[str]] = [_wrap_text(f"• {b}", f_bul, w - 156, max_lines=2) for b in bullets]
+        content_h = sum(len(r) * 38 + 14 for r in wrapped_rows) + 42
+        ctop = 964
+        cbot = min(ctop + content_h, h - 98)
+        d.rounded_rectangle([50, ctop, w - 50, cbot], radius=22, fill=(12, 18, 36, 238), outline=(*accent, 210), width=4)
+        by = ctop + 28
+        for rows in wrapped_rows:
+            for bl in rows:
+                if by + 34 < cbot - 12:
+                    d.text((78, by), bl, font=f_bul, fill=(241, 245, 249, 255))
+                    by += 38
+            by += 14
+
+    d.line([(50, h - 68), (w - 50, h - 68)], fill=(*accent, 110), width=2)
+    d.text((50, h - 50), "AI Daily Lab  •  บอทการ์ตูนขี้บ่นประจำวัน", font=f_meta, fill=(*accent, 255))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(output_path, "PNG", optimize=True)
+    return output_path
+
+
 def render_ai_photo_card(
     *,
     post: AILabPost,
@@ -77,10 +963,12 @@ def render_ai_photo_card(
     fonts_dir: Path,
     output_path: Path,
 ) -> Path:
-    """Renders a sleek Cyber-Slate 1080x1350 Facebook Photo Post card."""
+    """Renders vibrant comic cartoon card for 'AI บ่นมนุษย์', or sleek Dark-Tech card for news."""
+    if "บ่นมนุษย์" in (post.category or ""):
+        return _render_rant_photo_card(post=post, fonts_dir=fonts_dir, output_path=output_path)
+
     w, h = 1080, 1350
     canvas = _draw_tech_grid_bg(w, h)
-
     hero_h = 620
     if hero_photo and hero_photo.is_file():
         src = Image.open(hero_photo).convert("RGB")
@@ -106,7 +994,6 @@ def render_ai_photo_card(
     f_bul = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 26)
     f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 23)
 
-    # Top electric-cyan category pill + date
     cat = (post.category or "AI DAILY LAB").strip()
     pw = int(f_badge.getlength(cat)) + 44
     draw.rounded_rectangle([54, 44, 54 + pw, 98], radius=12, fill=(14, 165, 233, 240))
@@ -151,12 +1038,89 @@ def render_ai_photo_card(
     return output_path
 
 
+def _synthesize_gemini_tts(text: str, out_raw: Path, api_key: str) -> bool:
+    """Expressive sarcastic-yet-lovable Thai cartoon robot voice via Gemini 3.8 Flash TTS."""
+    model = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip()
+    voice = os.environ.get("GEMINI_TTS_VOICE", GEMINI_TTS_VOICE).strip() or GEMINI_TTS_VOICE
+    style = (
+        "A witty, expressive, slightly exasperated yet lovable young Thai cartoon AI robot doing stand-up comedy; "
+        "playfully complaining and teasing human habits with brisk comedic timing, lively pitch variation, "
+        "and natural human-like Thai speech — funny and engaging, never monotone or robotic."
+    )
+    body = {
+        "model": model,
+        "input": [
+            {
+                "type": "user_input",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": " ".join((text or "").split()),
+                        "annotations": [{"type": "speech_metadata", "style": style}],
+                    }
+                ],
+            }
+        ],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+    }
+    for attempt in range(3):
+        try:
+            resp = requests.post(
+                GEMINI_TTS_ENDPOINT,
+                headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                json=body,
+                timeout=(15, 90),
+            )
+            if resp.ok:
+                payload = resp.json()
+                encoded = (payload.get("output_audio") or {}).get("data")
+                if not encoded:
+                    for step in reversed(payload.get("steps") or []):
+                        if step.get("type") != "model_output":
+                            continue
+                        for part in step.get("content") or []:
+                            if part.get("type") == "audio" and part.get("data"):
+                                encoded = part["data"]
+                                break
+                        if encoded:
+                            break
+                if encoded:
+                    out_raw.write_bytes(base64.b64decode(encoded))
+                    return out_raw.exists() and out_raw.stat().st_size > 200
+            logger.warning("Gemini TTS HTTP %s (attempt %d/3)", resp.status_code, attempt + 1)
+            if resp.status_code in (400, 401, 403, 404):
+                return False
+        except Exception as exc:
+            logger.warning("Gemini TTS error (attempt %d/3): %s", attempt + 1, exc)
+        time.sleep(2 * (attempt + 1))
+    return False
+
+
 def synthesize_thai_voice(text: str, out_wav: Path) -> float:
-    """Synthesizes clean Thai narration WAV using Edge TTS."""
+    """Human-like witty Thai voice via Gemini 3.8 Flash TTS (Puck), graceful Edge-TTS fallback."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key:
+        raw_audio = out_wav.with_suffix(".gemini_audio")
+        if _synthesize_gemini_tts(text, raw_audio, api_key):
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", str(raw_audio), "-ar", "44100", "-ac", "2", str(out_wav)],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                raw_audio.unlink(missing_ok=True)
+                with wave.open(str(out_wav), "rb") as wf:
+                    return wf.getnframes() / float(wf.getframerate() or 44100)
+            except Exception as exc:
+                logger.warning("Gemini TTS ffmpeg convert failed (%s); falling back to Edge-TTS.", exc)
+                raw_audio.unlink(missing_ok=True)
+
     mp3_path = out_wav.with_suffix(".mp3")
 
     async def _run() -> None:
-        comm = edge_tts.Communicate(text, VOICE_NAME, rate="+6%")
+        comm = edge_tts.Communicate(text, VOICE_NAME, rate="+8%")
         await comm.save(str(mp3_path))
 
     asyncio.run(_run())
@@ -175,15 +1139,29 @@ def synthesize_thai_voice(text: str, out_wav: Path) -> float:
 
 
 def generate_ambient_synth(duration_sec: float, out_wav: Path) -> None:
+    """Playful upbeat cartoon synth groove (pure numpy, zero copyright risk)."""
     sr = 44100
     n = int(sr * max(1.0, duration_sec))
-    t = np.linspace(0.0, duration_sec, n, endpoint=False, dtype=np.float32)
-    pad = (
-        0.35 * np.sin(2 * math.pi * 110.0 * t)
-        + 0.25 * np.sin(2 * math.pi * 164.81 * t)
-        + 0.20 * np.sin(2 * math.pi * 220.0 * t)
-    ) * (0.65 + 0.35 * np.sin(2 * math.pi * 0.18 * t))
-    pcm = np.clip(pad * 2600.0, -32767, 32767).astype(np.int16)
+    t = np.linspace(0.0, max(1.0, duration_sec), n, endpoint=False, dtype=np.float32)
+
+    # Mischievous bouncy bass/pluck pattern at ~118 BPM (step = 0.254s)
+    step_s = 60.0 / 118.0 / 2.0
+    notes = np.array([261.63, 311.13, 392.00, 349.23, 293.66, 349.23, 392.00, 466.16], dtype=np.float32)
+    step_idx = (t / step_s).astype(np.int32)
+    local_t = np.mod(t, step_s)
+    freq = notes[step_idx % len(notes)]
+    env = np.exp(-local_t * 14.0)
+    pluck = (0.55 * np.sin(2 * math.pi * freq * t) + 0.22 * np.sin(4 * math.pi * freq * t)) * env
+
+    # Soft bass bounce on every 2nd step
+    bass_freq = notes[(step_idx // 2) % len(notes)] * 0.5
+    bass_env = np.exp(-np.mod(t, step_s * 2) * 7.5)
+    bass = 0.45 * np.sin(2 * math.pi * bass_freq * t) * bass_env
+
+    # Gentle warm pad glue
+    pad = 0.14 * np.sin(2 * math.pi * 130.81 * t) + 0.10 * np.sin(2 * math.pi * 196.00 * t)
+    mix = (pluck * 0.45 + bass * 0.35 + pad * 0.35)
+    pcm = np.clip(mix * 3600.0, -32767, 32767).astype(np.int16)
     stereo = np.stack([pcm, pcm], axis=1)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)
@@ -192,14 +1170,8 @@ def generate_ambient_synth(duration_sec: float, out_wav: Path) -> None:
         wf.writeframes(stereo.tobytes())
 
 
-def _rounded_mask(size: tuple[int, int], radius: int) -> Image.Image:
-    mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size[0], size[1]], radius=radius, fill=255)
-    return mask
-
-
 def _extract_frame_envelopes(wav_path: Path, frame_count: int, fps: int) -> np.ndarray:
-    """Computes smoothed 0..1 audio energy envelope per video frame for crisp equalizer motion."""
+    """Computes smoothed 0..1 audio RMS envelope per video frame for crisp lip-sync animation."""
     if frame_count <= 0:
         return np.zeros(1, dtype=np.float32)
     try:
@@ -222,240 +1194,15 @@ def _extract_frame_envelopes(wav_path: Path, frame_count: int, fps: int) -> np.n
             env[i] = float(np.sqrt(np.mean(samples[s0:s1] ** 2)))
     peak = float(np.max(env)) if env.size else 1.0
     if peak > 1e-4:
-        env = np.clip(env / (peak * 0.72), 0.08, 1.0)
+        env = np.clip(env / (peak * 0.65), 0.0, 1.0)
     else:
-        env[:] = 0.15
-    # Temporal smoothing so equalizer bars glide smoothly without flicker
+        env[:] = 0.0
+    # Snappy lip-sync smoothing (opens fast, closes cleanly)
     smooth = np.copy(env)
     for i in range(1, frame_count):
-        smooth[i] = 0.55 * smooth[i - 1] + 0.45 * env[i]
+        alpha = 0.65 if env[i] > smooth[i - 1] else 0.42
+        smooth[i] = (1.0 - alpha) * smooth[i - 1] + alpha * env[i]
     return smooth
-
-
-def _build_hero_stage(
-    *,
-    stage_w: int,
-    stage_h: int,
-    beat_idx: int,
-    total_beats: int,
-    post: AILabPost,
-    hero_photo: Path | None,
-    f_tag: ImageFont.FreeTypeFont,
-    f_body: ImageFont.FreeTypeFont,
-    f_small: ImageFont.FreeTypeFont,
-) -> Image.Image:
-    """Builds a steady, crisp rounded media stage: alternating real photography & AI Terminal UI cards."""
-    stage = Image.new("RGBA", (stage_w, stage_h), (11, 18, 34, 255))
-    beat = post.beats[beat_idx]
-    use_photo = bool(hero_photo and hero_photo.is_file()) and (beat_idx % 2 == 0)
-
-    if use_photo and hero_photo is not None:
-        src = Image.open(hero_photo).convert("RGB")
-        # Gentle focal shift per photo beat (static crop — zero pixel-jitter zoompan)
-        centering = (0.5, 0.42) if beat_idx == 0 else (0.5, 0.58)
-        fitted = ImageOps.fit(src, (stage_w, stage_h), method=Image.Resampling.LANCZOS, centering=centering).convert("RGBA")
-        stage.paste(fitted, (0, 0))
-        overlay = Image.new("RGBA", (stage_w, stage_h), (0, 0, 0, 0))
-        od = ImageDraw.Draw(overlay)
-        for y in range(stage_h):
-            top_a = int(115 * (1 - y / 90)) if y < 90 else 0
-            bot_a = int(190 * ((y - (stage_h - 170)) / 170)) if y > stage_h - 170 else 0
-            od.line([(0, y), (stage_w, y)], fill=(6, 10, 20, max(top_a, bot_a)))
-        stage = Image.alpha_composite(stage, overlay)
-    else:
-        # Sleek AI Terminal / Chat Showcase card inside the media viewport
-        sd = ImageDraw.Draw(stage)
-        for y in range(stage_h):
-            t = y / stage_h
-            sd.line([(0, y), (stage_w, y)], fill=(int(12 + 10 * t), int(22 + 14 * t), int(46 + 24 * t), 255))
-        # Subtle glow accent
-        glow = Image.new("RGBA", (stage_w, stage_h), (0, 0, 0, 0))
-        ImageDraw.Draw(glow).ellipse([stage_w - 380, -80, stage_w + 120, 420], fill=(14, 165, 233, 55))
-        stage = Image.alpha_composite(stage, glow.filter(ImageFilter.GaussianBlur(radius=50)))
-        sd = ImageDraw.Draw(stage)
-
-        # Window chrome top bar
-        sd.rectangle([0, 0, stage_w, 56], fill=(15, 23, 42, 235))
-        sd.line([(0, 56), (stage_w, 56)], fill=(56, 189, 248, 90), width=2)
-        for ci, col in enumerate(((239, 68, 68, 255), (245, 158, 11, 255), (34, 197, 94, 255))):
-            cx = 30 + ci * 26
-            sd.ellipse([cx - 8, 20, cx + 8, 36], fill=col)
-        win_title = f"ai-daily-lab://episode-{beat_idx + 1:02d}"
-        sd.text((118, 14), win_title, font=f_small, fill=(148, 163, 184, 240))
-
-        # Prompt/Response mock UI cards inside terminal (distinct from main card to avoid repetition)
-        prompt_text = post.title
-        alt_bullets = [b.strip() for b in (post.bullets or []) if b.strip() and b.strip() != (beat.bullet or "").strip()]
-        reply_text = alt_bullets[beat_idx % len(alt_bullets)] if alt_bullets else post.summary
-        sd.rounded_rectangle([36, 76, stage_w - 36, 206], radius=16, fill=(22, 34, 58, 245), outline=(56, 189, 248, 110), width=2)
-        sd.text((58, 88), "HUMAN PROMPT", font=f_small, fill=(56, 189, 248, 255))
-        py = 120
-        for pl in _wrap_text(prompt_text, f_body, stage_w - 116, max_lines=2):
-            sd.text((58, py), pl, font=f_body, fill=(241, 245, 249, 255))
-            py += 38
-
-        sd.rounded_rectangle([36, 224, stage_w - 36, 408], radius=16, fill=(8, 47, 73, 210), outline=(14, 165, 233, 180), width=2)
-        sd.text((58, 236), f"AI INSIGHT • STEP {beat_idx + 1}/{total_beats}", font=f_small, fill=(125, 211, 252, 255))
-        ry = 270
-        for rl in _wrap_text(reply_text, f_body, stage_w - 116, max_lines=3):
-            sd.text((58, ry), rl, font=f_body, fill=(248, 250, 252, 255))
-            ry += 40
-
-    # Crisp glass pill badge in bottom-left of stage
-    sd = ImageDraw.Draw(stage)
-    badge_txt = f"CHAPTER {beat_idx + 1:02d}/{total_beats:02d}  •  {beat.tag}"
-    bw = int(f_tag.getlength(badge_txt)) + 36
-    sd.rounded_rectangle([24, stage_h - 68, 24 + bw, stage_h - 20], radius=12, fill=(6, 10, 20, 215), outline=(56, 189, 248, 175), width=2)
-    sd.text((42, stage_h - 60), badge_txt, font=f_tag, fill=(125, 211, 252, 255))
-
-    # Apply rounded corners + cyan border frame cleanly
-    mask = _rounded_mask((stage_w, stage_h), radius=28)
-    framed = Image.new("RGBA", (stage_w, stage_h), (0, 0, 0, 0))
-    framed.paste(stage, (0, 0), mask)
-    ImageDraw.Draw(framed).rounded_rectangle(
-        [1, 1, stage_w - 2, stage_h - 2],
-        radius=28,
-        outline=(56, 189, 248, 165),
-        width=3,
-    )
-    return framed
-
-
-def _compose_static_beat_frame(
-    *,
-    post: AILabPost,
-    beat_idx: int,
-    hero_photo: Path | None,
-    fonts_dir: Path,
-) -> Image.Image:
-    """Renders one razor-sharp 1080x1920 static beat canvas (waveform & progress bar overlaid per frame)."""
-    w, h = 1080, 1920
-    canvas = _draw_tech_grid_bg(w, h)
-    beat = post.beats[beat_idx]
-    total_beats = len(post.beats)
-
-    f_brand = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 30)
-    f_step = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 24)
-    f_tag = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 25)
-    f_stage_body = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 28)
-    f_stage_small = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 21)
-    f_bold = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 52)
-    f_sub = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 34)
-    f_cap = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 29)
-    f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 23)
-
-    d = ImageDraw.Draw(canvas)
-
-    # 1. Top Header Bar (y=72..140)
-    d.rounded_rectangle([68, 72, 120, 124], radius=14, fill=(14, 165, 233, 255))
-    d.text((82, 79), "AI", font=f_brand, fill=(6, 10, 20, 255))
-    d.text((136, 80), "AI DAILY LAB", font=f_brand, fill=(248, 250, 252, 255))
-
-    # Step indicators (top row right-aligned below header OR crisp pills at y=162)
-    pill_x = 68
-    for i in range(total_beats):
-        active = i == beat_idx
-        passed = i < beat_idx
-        lbl = f"0{i + 1}"
-        pw = 72
-        bg_c = (14, 165, 233, 255) if active else ((14, 165, 233, 75) if passed else (15, 23, 42, 220))
-        fg_c = (6, 10, 20, 255) if active else ((186, 230, 253, 255) if passed else (100, 116, 139, 255))
-        bd_c = (56, 189, 248, 255) if (active or passed) else (51, 65, 85, 200)
-        d.rounded_rectangle([pill_x, 160, pill_x + pw, 208], radius=14, fill=bg_c, outline=bd_c, width=2)
-        tw = f_step.getlength(lbl)
-        d.text((pill_x + (pw - tw) / 2, 168), lbl, font=f_step, fill=fg_c)
-        pill_x += pw + 14
-
-    cat_txt = (post.category or "AI DAILY LAB").strip()
-    cat_w = int(f_step.getlength(cat_txt)) + 36
-    d.rounded_rectangle([w - 68 - cat_w, 160, w - 68, 208], radius=14, fill=(15, 23, 42, 230), outline=(56, 189, 248, 150), width=2)
-    d.text((w - 68 - cat_w + 18, 168), cat_txt, font=f_step, fill=(125, 211, 252, 255))
-
-    # 2. Hero Media Stage (y=248..748) — rock steady, zero pixel jitter
-    stage = _build_hero_stage(
-        stage_w=944,
-        stage_h=500,
-        beat_idx=beat_idx,
-        total_beats=total_beats,
-        post=post,
-        hero_photo=hero_photo,
-        f_tag=f_tag,
-        f_body=f_stage_body,
-        f_small=f_stage_small,
-    )
-    canvas.alpha_composite(stage, (68, 248))
-
-    # 3. Main Content Glass Card (y=784..1390)
-    d = ImageDraw.Draw(canvas)
-    d.rounded_rectangle(
-        [68, 784, 1012, 1390],
-        radius=28,
-        fill=(13, 21, 38, 242),
-        outline=(56, 189, 248, 145),
-        width=3,
-    )
-    # Left glowing vertical stripe
-    d.rounded_rectangle([68, 824, 78, 1350], radius=5, fill=(14, 165, 233, 255))
-
-    # Beat Tag Pill inside card
-    tag_txt = (beat.tag or "AI DAILY LAB").strip()
-    tw = int(f_tag.getlength(tag_txt)) + 38
-    d.rounded_rectangle([108, 822, 108 + tw, 872], radius=12, fill=(14, 165, 233, 40), outline=(56, 189, 248, 200), width=2)
-    d.text((127, 830), tag_txt, font=f_tag, fill=(56, 189, 248, 255))
-
-    hy = 900
-    for hl in _wrap_text(beat.headline or post.title, f_bold, 868, max_lines=3):
-        d.text((108, hy), hl, font=f_bold, fill=(248, 250, 252, 255))
-        hy += 68
-
-    d.line([(108, max(hy + 14, 1110)), (968, max(hy + 14, 1110))], fill=(56, 189, 248, 65), width=2)
-    sy = max(hy + 38, 1134)
-    for sl in _wrap_text(beat.bullet or beat.spoken_script, f_sub, 868, max_lines=4):
-        d.text((108, sy), sl, font=f_sub, fill=(186, 230, 253, 255))
-        sy += 48
-
-    # 4. Crisp Spoken Caption Pill (y=1426..1582, safely above Reels bottom controls)
-    d.rounded_rectangle(
-        [68, 1426, 1012, 1582],
-        radius=22,
-        fill=(10, 42, 74, 235),
-        outline=(56, 189, 248, 175),
-        width=2,
-    )
-    sub_lines = _wrap_text(beat.spoken_script, f_cap, 876, max_lines=3)
-    cy = 1448 if len(sub_lines) >= 3 else 1464
-    for sline in sub_lines:
-        lw = f_cap.getlength(sline)
-        d.text(((w - lw) / 2, cy), sline, font=f_cap, fill=(255, 255, 255, 255))
-        cy += 40
-
-    # 5. Subtle source credit above bottom progress zone
-    foot = "AI Daily Lab  •  ข่าว AI & ทริคใช้งานจริง"
-    d.text((68, 1618), foot, font=f_meta, fill=(148, 163, 184, 215))
-
-    return canvas.convert("RGB")
-
-
-def _render_waveform_strip(level: float, frame_idx: int, width: int = 290, height: int = 44) -> np.ndarray:
-    """Renders 18 crisp animated cyan voice-waveform pills smoothly reacting to audio RMS."""
-    im = Image.new("RGB", (width, height), (6, 10, 20))
-    d = ImageDraw.Draw(im)
-    # Match grid lines softly behind top-right strip
-    for gx in range(28, width, 64):
-        d.line([(gx, 0), (gx, height)], fill=(18, 32, 56), width=1)
-    n_bars = 18
-    gap = 6
-    bar_w = (width - (n_bars - 1) * gap) // n_bars
-    cy = height // 2
-    for b in range(n_bars):
-        wave_mod = 0.55 + 0.45 * math.sin(frame_idx * 0.24 + b * 0.65)
-        h_frac = min(1.0, max(0.16, level * wave_mod * 1.15))
-        bh = max(6, int(h_frac * (height - 8)))
-        x0 = b * (bar_w + gap)
-        y0 = cy - bh // 2
-        col = (56, 189, 248) if level > 0.22 else (30, 88, 130)
-        d.rounded_rectangle([x0, y0, x0 + bar_w, y0 + bh], radius=bar_w // 2, fill=col)
-    return np.asarray(im, dtype=np.uint8)
 
 
 def render_ai_reel(
@@ -466,37 +1213,36 @@ def render_ai_reel(
     work_dir: Path,
     output_path: Path,
 ) -> tuple[Path, float]:
-    """Renders a 1080x1920 @ 30fps shake-free Dark-Tech AI Reel with voice-synced waveform & smooth crossfades."""
+    """Renders a 1080x1920 @ 30fps TRUE Animated Talking Cartoon AI Robot Reel."""
+    _ = hero_photo  # Cartoon robot host is the animated star of the Reel!
     w, h = 1080, 1920
     fps = 30
-    fade_frames = 9  # 0.30s silky crossfade between beats
+    fade_frames = 7  # snappy 0.23s cartoon scene transition
+    bot_w, bot_h = 840, 780
+    bot_x, bot_y = (w - bot_w) // 2, 536
 
     voice_paths: list[Path] = []
-    voice_durs: list[float] = []
-    beat_arrays: list[np.ndarray] = []
+    beat_bgs: list[np.ndarray] = []
     beat_envs: list[np.ndarray] = []
+    beat_moods: list[str] = []
+    beat_accents: list[tuple[int, int, int]] = []
 
     for idx, beat in enumerate(post.beats):
         wav = work_dir / f"beat_{idx:02d}.wav"
         dur = synthesize_thai_voice(beat.spoken_script, wav)
         voice_paths.append(wav)
-        voice_durs.append(dur)
 
-        beat_im = _compose_static_beat_frame(
-            post=post,
-            beat_idx=idx,
-            hero_photo=hero_photo,
-            fonts_dir=fonts_dir,
-        )
-        beat_arrays.append(np.asarray(beat_im, dtype=np.uint8))
+        mood = getattr(beat, "mood", "eye_roll") or "eye_roll"
+        beat_moods.append(mood)
+        beat_accents.append(_theme(mood)["accent"])  # type: ignore[arg-type]
 
-        n_frames = max(fps, int(round((dur + (0.12 if idx < len(post.beats) - 1 else 0.35)) * fps)))
+        bg_im = _compose_comic_beat_bg(post=post, beat_idx=idx, fonts_dir=fonts_dir)
+        beat_bgs.append(np.asarray(bg_im, dtype=np.uint8))
+
+        n_frames = max(fps, int(round((dur + (0.14 if idx < len(post.beats) - 1 else 0.40)) * fps)))
         beat_envs.append(_extract_frame_envelopes(wav, n_frames, fps))
 
-    # Build unified narration WAV cleanly synced to beat durations
-    concat_wav = work_dir / "voice_concat.wav"
-    concat_txt = work_dir / "audio_concat.txt"
-    # Pad tiny trailing breath matching video frame alignment
+    # Align and concatenate narration WAV cleanly to exact frame durations
     aligned_wavs: list[Path] = []
     for idx, (wav, env) in enumerate(zip(voice_paths, beat_envs)):
         seg_dur = len(env) / fps
@@ -511,7 +1257,9 @@ def render_ai_reel(
         )
         aligned_wavs.append(pad_wav)
 
+    concat_txt = work_dir / "audio_concat.txt"
     concat_txt.write_text("".join(f"file '{p.resolve()}'\n" for p in aligned_wavs), encoding="utf-8")
+    concat_wav = work_dir / "voice_concat.wav"
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "pcm_s16le", str(concat_wav)],
         check=True,
@@ -526,7 +1274,7 @@ def render_ai_reel(
     subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error", "-i", str(concat_wav), "-i", str(bgm_wav),
-            "-filter_complex", "[0:a]volume=1.0[va];[1:a]volume=0.12[ba];[va][ba]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+            "-filter_complex", "[0:a]volume=1.0[va];[1:a]volume=0.10[ba];[va][ba]amix=inputs=2:duration=first:dropout_transition=2[aout]",
             "-map", "[aout]", "-ar", "44100", "-ac", "2", str(mixed_wav),
         ],
         check=True,
@@ -546,32 +1294,35 @@ def render_ai_reel(
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
     assert proc.stdin is not None
 
-    # Stream raw RGB24 frames cleanly: zero zoompan jitter, smooth beat crossfades, live waveform & progress bar
-    wx0, wy0, ww, wh = w - 68 - 290, 76, 290, 44
-    bar_y0, bar_y1 = 1662, 1670
-    bar_x0, bar_x1 = 68, w - 68
+    bar_x0, bar_x1 = 62, w - 62
+    bar_y0, bar_y1 = 1612, 1624
 
     global_frame = 0
-    for b_idx, (arr, env) in enumerate(zip(beat_arrays, beat_envs)):
-        prev_arr = beat_arrays[b_idx - 1] if b_idx > 0 else None
+    for b_idx, (bg_arr, env, mood, accent_rgb) in enumerate(zip(beat_bgs, beat_envs, beat_moods, beat_accents)):
+        prev_bg = beat_bgs[b_idx - 1] if b_idx > 0 else None
         n_f = len(env)
         for f_i in range(n_f):
-            if prev_arr is not None and f_i < fade_frames:
+            t_sec = global_frame / fps
+            if prev_bg is not None and f_i < fade_frames:
                 alpha = (f_i + 1) / (fade_frames + 1)
-                frame = ((1.0 - alpha) * prev_arr + alpha * arr).astype(np.uint8)
+                frame = ((1.0 - alpha) * prev_bg + alpha * bg_arr).astype(np.uint8)
             else:
-                frame = arr.copy()
+                frame = bg_arr.copy()
 
-            # Dynamic voice-synced cyan waveform in top-right header
-            wf_strip = _render_waveform_strip(float(env[f_i]), global_frame, width=ww, height=wh)
-            frame[wy0 : wy0 + wh, wx0 : wx0 + ww] = wf_strip
+            # TRUE per-frame animated cartoon robot composited over background region (fast numpy alpha blend!)
+            talk = float(env[f_i])
+            bot_rgba = np.asarray(_draw_robot_character(mood=mood, t=t_sec, talk_level=talk, out_size=(bot_w, bot_h)), dtype=np.uint8)
+            roi = frame[bot_y : bot_y + bot_h, bot_x : bot_x + bot_w]
+            a = bot_rgba[:, :, 3:4].astype(np.float32) * (1.0 / 255.0)
+            blended = bot_rgba[:, :, :3].astype(np.float32) * a + roi.astype(np.float32) * (1.0 - a)
+            frame[bot_y : bot_y + bot_h, bot_x : bot_x + bot_w] = blended.astype(np.uint8)
 
-            # Smooth timeline progress bar under caption zone
-            frame[bar_y0:bar_y1, bar_x0:bar_x1] = (24, 38, 66)
+            # Smooth timeline progress bar under subtitle pill
+            frame[bar_y0:bar_y1, bar_x0:bar_x1] = (24, 34, 58)
             prog = min(1.0, (global_frame + 1) / max(1, total_frames))
             fill_x = bar_x0 + int((bar_x1 - bar_x0) * prog)
             if fill_x > bar_x0:
-                frame[bar_y0:bar_y1, bar_x0:fill_x] = (56, 189, 248)
+                frame[bar_y0:bar_y1, bar_x0:fill_x] = accent_rgb
 
             proc.stdin.write(frame.tobytes())
             global_frame += 1

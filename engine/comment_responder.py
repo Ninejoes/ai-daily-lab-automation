@@ -72,13 +72,17 @@ def generate_natural_reply(post_excerpt: str, comment_text: str, commenter_name:
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}",
                     json={
                         "contents": [{"parts": [{"text": f"{system}\n\n{user}"}]}],
-                        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 180},
+                        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 450},
                     },
                     timeout=20,
                 )
                 if r.ok:
-                    reply = str(r.json()["candidates"][0]["content"]["parts"][0]["text"]).strip()
-                    reply = re.sub(r'https?://\S+', "", reply).strip().strip('"\'')
+                    cand = (r.json().get("candidates") or [{}])[0]
+                    if str(cand.get("finishReason") or "") == "MAX_TOKENS":
+                        logger.warning("AI Daily Lab reply (%s) hit MAX_TOKENS; skipping truncated output.", model)
+                        continue
+                    reply = str(((cand.get("content") or {}).get("parts") or [{}])[0].get("text") or "")
+                    reply = " ".join(re.sub(r"https?://\S+", "", reply).split()).strip().strip('"\'')
                     if 6 <= len(reply) <= 320:
                         return reply
             except Exception as exc:

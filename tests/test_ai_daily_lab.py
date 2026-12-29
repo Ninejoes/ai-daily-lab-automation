@@ -134,6 +134,21 @@ class AIDailyLabTests(unittest.TestCase):
             self.assertTrue(res_path.is_file() and res_path.stat().st_size > 20_000)
             self.assertGreaterEqual(dur, 4.0)
 
+    def test_studio_aspect_ratio_rule_and_16x9_render(self) -> None:
+        from engine.media_renderer import _compose_studio_beat_bg, resolve_ai_video_dimensions
+
+        self.assertEqual(resolve_ai_video_dimensions(55.0), (1080, 1920, "9:16"))
+        self.assertEqual(resolve_ai_video_dimensions(179.9), (1080, 1920, "9:16"))
+        self.assertEqual(resolve_ai_video_dimensions(180.0), (1920, 1080, "16:9"))
+        self.assertEqual(resolve_ai_video_dimensions(310.0), (1920, 1080, "16:9"))
+
+        post = select_next_ai_lab_post(slot_mode="morning_news")
+        fonts_dir = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+        bg_9 = _compose_studio_beat_bg(post=post, beat_idx=0, fonts_dir=fonts_dir, width=1080, height=1920, aspect="9:16")
+        bg_16 = _compose_studio_beat_bg(post=post, beat_idx=0, fonts_dir=fonts_dir, width=1920, height=1080, aspect="16:9")
+        self.assertEqual(bg_9.size, (1080, 1920))
+        self.assertEqual(bg_16.size, (1920, 1080))
+
 
 if __name__ == "__main__":
     unittest.main()

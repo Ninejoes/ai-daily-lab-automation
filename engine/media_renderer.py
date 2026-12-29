@@ -1219,6 +1219,192 @@ def _extract_frame_envelopes(wav_path: Path, frame_count: int, fps: int) -> np.n
     return smooth
 
 
+LONGFORM_THRESHOLD_SEC = 180.0
+
+
+def resolve_ai_video_dimensions(
+    total_duration_sec: float,
+    force_aspect: str | None = None,
+) -> tuple[int, int, str]:
+    """Selects output resolution strictly by duration (< 3 min = 9:16, >= 3 min = 16:9)."""
+    forced = (force_aspect or os.environ.get("AI_LAB_FORCE_ASPECT", "")).strip()
+    if forced == "16:9":
+        return 1920, 1080, "16:9"
+    if forced == "9:16":
+        return 1080, 1920, "9:16"
+    if float(total_duration_sec) >= LONGFORM_THRESHOLD_SEC:
+        return 1920, 1080, "16:9"
+    return 1080, 1920, "9:16"
+
+
+def _draw_navy_studio_backdrop(w: int, h: int) -> Image.Image:
+    """Deep navy-blue bookshelf studio with soft warm desk-lamp aura (MikeDev115 TH aesthetic)."""
+    yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
+    r = 9.0 + 10.0 * (1.0 - yy)
+    g = 27.0 + 18.0 * (1.0 - abs(yy - 0.42))
+    b = 51.0 + 26.0 * (1.0 - abs(yy - 0.42))
+    # Soft warm lamp glow on upper-left
+    lamp_d2 = ((xx - 0.14) * 1.4) ** 2 + ((yy - 0.22) * 1.1) ** 2
+    lamp = np.exp(-lamp_d2 * 10.0)
+    r = r + 52.0 * lamp
+    g = g + 46.0 * lamp
+    b = b + 28.0 * lamp
+    # Subtle cool blue rim glow behind right-side host
+    rim_d2 = ((xx - 0.78) * 1.2) ** 2 + ((yy - 0.65) * 1.0) ** 2
+    rim = np.exp(-rim_d2 * 6.5)
+    b = b + 36.0 * rim
+    g = g + 14.0 * rim
+
+    arr = np.stack([np.clip(r, 0, 255), np.clip(g, 0, 255), np.clip(b, 0, 255), np.full((h, w), 255.0)], axis=-1).astype(np.uint8)
+    bg = Image.fromarray(arr, mode="RGBA")
+    shelf = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shelf)
+    shelf_step = max(120, h // 8)
+    for y_s in range(shelf_step, h, shelf_step):
+        sd.rectangle([0, y_s, w, y_s + 12], fill=(148, 163, 184, 34))
+        x_b = 18
+        idx = 0
+        while x_b < w:
+            bw = 26 + ((idx * 17 + y_s) % 34)
+            bh = shelf_step - 30 - ((idx * 11) % 34)
+            if (idx + y_s // shelf_step) % 5 != 0:
+                col = (59, 130, 246, 26) if idx % 3 == 0 else ((226, 232, 240, 18) if idx % 3 == 1 else (30, 58, 138, 34))
+                sd.rounded_rectangle([x_b, y_s - bh, x_b + bw, y_s - 2], radius=4, fill=col)
+            x_b += bw + 10
+            idx += 1
+    shelf = shelf.filter(ImageFilter.GaussianBlur(radius=2.2))
+    return Image.alpha_composite(bg, shelf)
+
+
+def _compose_studio_beat_bg(
+    *,
+    post: AILabPost,
+    beat_idx: int,
+    fonts_dir: Path,
+    width: int,
+    height: int,
+    aspect: str,
+) -> Image.Image:
+    """Clean Navy Studio + Dotted-Grid Whiteboard stage for the 30fps animated AI robot."""
+    is_land = aspect == "16:9"
+    beat = post.beats[beat_idx]
+    total_beats = len(post.beats)
+    mood = getattr(beat, "mood", "eye_roll") or "eye_roll"
+    th = _theme(mood)
+    accent: tuple[int, int, int] = th["accent"]  # type: ignore[assignment]
+    chip_lbl: str = th["chip"]  # type: ignore[assignment]
+
+    canvas = _draw_navy_studio_backdrop(width, height)
+    d = ImageDraw.Draw(canvas)
+
+    f_brand = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 28 if is_land else 26)
+    f_step = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 22)
+    f_tag = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 24 if is_land else 22)
+    f_head = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 46 if is_land else 44)
+    f_bul = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 30 if is_land else 30)
+    f_sub = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 32 if is_land else 31)
+    f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 20)
+
+    # 1. Clean top metadata pills
+    top_y = 28 if is_land else 72
+    pad_x = 56 if is_land else 50
+    brand_txt = "AI Daily Lab • บอท"
+    bw_pill = int(f_brand.getlength(brand_txt)) + 74
+    d.rounded_rectangle([pad_x, top_y, pad_x + bw_pill, top_y + 54], radius=27, fill=(9, 23, 42, 210), outline=(148, 163, 184, 95), width=2)
+    d.ellipse([pad_x + 20, top_y + 20, pad_x + 34, top_y + 34], fill=(*accent, 255))
+    d.text((pad_x + 46, top_y + 10), brand_txt, font=f_brand, fill=(248, 250, 252, 255))
+
+    chap_txt = f"{beat_idx + 1:02d}/{total_beats:02d} · {chip_lbl}"
+    cw = int(f_step.getlength(chap_txt)) + 44
+    d.rounded_rectangle([width - pad_x - cw, top_y + 2, width - pad_x, top_y + 52], radius=25, fill=(30, 58, 138, 195), outline=(147, 197, 253, 110), width=2)
+    d.text((width - pad_x - cw + 22, top_y + 13), chap_txt, font=f_step, fill=(224, 242, 254, 255))
+
+    # 2. Dotted-Grid Whiteboard panel
+    if is_land:
+        bx0, by0, bx1, by1 = 56, 108, 1216, 830
+    else:
+        bx0, by0, bx1, by1 = 50, 152, width - 50, 710
+
+    # Soft shadow + white dotted board (subtle light slate dots!)
+    d.rounded_rectangle([bx0 + 8, by0 + 12, bx1 + 8, by1 + 12], radius=30, fill=(2, 6, 23, 140))
+    d.rounded_rectangle([bx0, by0, bx1, by1], radius=30, fill=(255, 255, 255, 255), outline=(203, 213, 225, 255), width=3)
+    dot_step = 32
+    for dy in range(by0 + 28, by1 - 24, dot_step):
+        for dx in range(bx0 + 28, bx1 - 24, dot_step):
+            d.ellipse([dx - 1, dy - 1, dx + 2, dy + 2], fill=(214, 222, 235, 255))
+
+    # Header chip inside board
+    tag_txt = (beat.tag or "AI บ่นมนุษย์").strip()
+    tw = int(f_tag.getlength(tag_txt)) + 36
+    d.rounded_rectangle([bx0 + 38, by0 + 32, bx0 + 38 + tw, by0 + 76], radius=22, fill=(239, 246, 255, 255), outline=(191, 219, 254, 255), width=2)
+    d.text((bx0 + 56, by0 + 39), tag_txt, font=f_tag, fill=(30, 58, 138, 255))
+    d.text((bx1 - 158, by0 + 40), "กระดานบ่น", font=f_tag, fill=(100, 116, 139, 255))
+
+    # Navy headline + marker underline (padded cleanly below Thai descenders)
+    hy = by0 + 104
+    head_lines = _wrap_text(beat.headline or post.title, f_head, bx1 - bx0 - 110, max_lines=2)
+    for hl in head_lines:
+        d.text((bx0 + 40, hy), hl, font=f_head, fill=(11, 37, 69, 255))
+        hy += 66
+    d.rounded_rectangle([bx0 + 40, hy + 10, bx0 + 150, hy + 17], radius=4, fill=(29, 78, 216, 255))
+    hy += 38
+
+    # Key bullet card with soft highlight strip
+    bul_txt = (beat.bullet or "").strip()
+    if bul_txt and bul_txt != (beat.headline or "").strip():
+        blines = _wrap_text(bul_txt, f_bul, bx1 - bx0 - 118, max_lines=3 if is_land else 2)
+        bh = len(blines) * 44 + 26
+        if hy + bh <= by1 - 80:
+            d.rounded_rectangle([bx0 + 40, hy, bx1 - 40, hy + bh], radius=14, fill=(219, 234, 254, 195))
+            d.ellipse([bx0 + 56, hy + 22, bx0 + 70, hy + 36], fill=(30, 58, 138, 255))
+            ty = hy + 12
+            for bl in blines:
+                d.text((bx0 + 82, ty), bl, font=f_bul, fill=(15, 23, 42, 255))
+                ty += 44
+            hy += bh + 20
+
+    # Additional supporting point on 16:9 longform space
+    if is_land and post.bullets:
+        extra = post.bullets[beat_idx % len(post.bullets)].strip()
+        if extra and extra != bul_txt:
+            elines = _wrap_text(extra, f_bul, bx1 - bx0 - 118, max_lines=2)
+            eh = len(elines) * 44 + 26
+            if hy + eh <= by1 - 82:
+                d.rounded_rectangle([bx0 + 40, hy, bx1 - 40, hy + eh], radius=14, fill=(254, 240, 138, 195))
+                d.ellipse([bx0 + 56, hy + 22, bx0 + 70, hy + 36], fill=(161, 98, 7, 255))
+                ty = hy + 12
+                for el in elines:
+                    d.text((bx0 + 82, ty), el, font=f_bul, fill=(15, 23, 42, 255))
+                    ty += 44
+
+    # Bottom-left unobtrusive source attribution pill inside board
+    src_txt = f"ที่มา: {(post.source_name or 'AI Daily Lab').strip()[:36]}"
+    sw = int(f_meta.getlength(src_txt)) + 30
+    d.rounded_rectangle([bx0 + 28, by1 - 54, bx0 + 28 + sw, by1 - 18], radius=18, fill=(15, 23, 42, 220))
+    d.text((bx0 + 43, by1 - 48), src_txt, font=f_meta, fill=(226, 232, 240, 255))
+
+    # 3. Clean calm non-bouncing Subtitle Pill
+    if is_land:
+        sx0, sy0, sx1, sy1 = 120, 882, width - 120, 1022
+        max_sub_lines = 2
+    else:
+        sx0, sy0, sx1, sy1 = 50, 1390, width - 50, 1592
+        max_sub_lines = 4
+
+    d.rounded_rectangle([sx0, sy0, sx1, sy1], radius=22, fill=(8, 20, 38, 224), outline=(148, 163, 184, 80), width=2)
+    sub_lines = _wrap_text(beat.spoken_script, f_sub, sx1 - sx0 - 68, max_lines=max_sub_lines)
+    lh = 44
+    total_sh = len(sub_lines) * lh
+    cy = sy0 + (sy1 - sy0 - total_sh) / 2 - 2
+    for sl in sub_lines:
+        lw = f_sub.getlength(sl)
+        d.text(((width - lw) / 2, cy), sl, font=f_sub, fill=(255, 255, 255, 255))
+        cy += lh
+
+    return canvas.convert("RGB")
+
+
 def render_ai_reel(
     *,
     post: AILabPost,
@@ -1226,17 +1412,16 @@ def render_ai_reel(
     fonts_dir: Path,
     work_dir: Path,
     output_path: Path,
+    force_aspect: str | None = None,
 ) -> tuple[Path, float]:
-    """Renders a 1080x1920 @ 30fps TRUE Animated Talking Cartoon AI Robot Reel."""
-    _ = hero_photo  # Cartoon robot host is the animated star of the Reel!
-    w, h = 1080, 1920
+    """Renders animated talking cartoon AI robot video (auto 9:16 < 3 min, 16:9 >= 3 min)."""
+    _ = hero_photo  # Cartoon robot host is the animated star!
     fps = 30
-    fade_frames = 7  # snappy 0.23s cartoon scene transition
-    bot_w, bot_h = 840, 780
-    bot_x, bot_y = (w - bot_w) // 2, 536
+    fade_frames = 7  # smooth scene transition
+    use_studio = os.environ.get("AI_LAB_VISUAL_STYLE", "studio").strip().lower() != "comic"
 
+    # Step 1: Synthesize all beat voices first so exact duration decides 9:16 vs 16:9
     voice_paths: list[Path] = []
-    beat_bgs: list[np.ndarray] = []
     beat_envs: list[np.ndarray] = []
     beat_moods: list[str] = []
     beat_accents: list[tuple[int, int, int]] = []
@@ -1245,16 +1430,40 @@ def render_ai_reel(
         wav = work_dir / f"beat_{idx:02d}.wav"
         dur = synthesize_thai_voice(beat.spoken_script, wav)
         voice_paths.append(wav)
-
         mood = getattr(beat, "mood", "eye_roll") or "eye_roll"
         beat_moods.append(mood)
         beat_accents.append(_theme(mood)["accent"])  # type: ignore[arg-type]
-
-        bg_im = _compose_comic_beat_bg(post=post, beat_idx=idx, fonts_dir=fonts_dir)
-        beat_bgs.append(np.asarray(bg_im, dtype=np.uint8))
-
         n_frames = max(fps, int(round((dur + (0.14 if idx < len(post.beats) - 1 else 0.40)) * fps)))
         beat_envs.append(_extract_frame_envelopes(wav, n_frames, fps))
+
+    total_frames = sum(len(e) for e in beat_envs)
+    total_dur = total_frames / fps
+
+    # Step 2: Select canvas strictly by duration (< 180s -> 9:16, >= 180s -> 16:9)
+    w, h, aspect = resolve_ai_video_dimensions(total_dur, force_aspect=force_aspect)
+    is_land = aspect == "16:9"
+    if use_studio:
+        if is_land:
+            bot_w, bot_h = 620, 620
+            bot_x, bot_y = 1264, 210
+            bar_x0, bar_x1, bar_y0, bar_y1 = 0, w, h - 8, h
+        else:
+            bot_w, bot_h = 690, 640
+            bot_x, bot_y = (w - bot_w) // 2, 738
+            bar_x0, bar_x1, bar_y0, bar_y1 = 50, w - 50, 1612, 1622
+    else:
+        w, h, aspect = 1080, 1920, "9:16"
+        bot_w, bot_h = 840, 780
+        bot_x, bot_y = (w - bot_w) // 2, 536
+        bar_x0, bar_x1, bar_y0, bar_y1 = 62, w - 62, 1612, 1624
+
+    beat_bgs: list[np.ndarray] = []
+    for idx in range(len(post.beats)):
+        if use_studio:
+            bg_im = _compose_studio_beat_bg(post=post, beat_idx=idx, fonts_dir=fonts_dir, width=w, height=h, aspect=aspect)
+        else:
+            bg_im = _compose_comic_beat_bg(post=post, beat_idx=idx, fonts_dir=fonts_dir)
+        beat_bgs.append(np.asarray(bg_im, dtype=np.uint8))
 
     # Align and concatenate narration WAV cleanly to exact frame durations
     aligned_wavs: list[Path] = []
@@ -1279,16 +1488,13 @@ def render_ai_reel(
         check=True,
     )
 
-    total_frames = sum(len(e) for e in beat_envs)
-    total_dur = total_frames / fps
-
     bgm_wav = work_dir / "bgm.wav"
     generate_ambient_synth(total_dur + 1.5, bgm_wav)
     mixed_wav = work_dir / "mixed_audio.wav"
     subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error", "-i", str(concat_wav), "-i", str(bgm_wav),
-            "-filter_complex", "[0:a]volume=1.0[va];[1:a]volume=0.10[ba];[va][ba]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+            "-filter_complex", "[0:a]volume=1.0[va];[1:a]volume=0.08[ba];[va][ba]amix=inputs=2:duration=first:dropout_transition=2[aout]",
             "-map", "[aout]", "-ar", "44100", "-ac", "2", str(mixed_wav),
         ],
         check=True,
@@ -1308,9 +1514,6 @@ def render_ai_reel(
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
     assert proc.stdin is not None
 
-    bar_x0, bar_x1 = 62, w - 62
-    bar_y0, bar_y1 = 1612, 1624
-
     global_frame = 0
     for b_idx, (bg_arr, env, mood, accent_rgb) in enumerate(zip(beat_bgs, beat_envs, beat_moods, beat_accents)):
         prev_bg = beat_bgs[b_idx - 1] if b_idx > 0 else None
@@ -1323,7 +1526,7 @@ def render_ai_reel(
             else:
                 frame = bg_arr.copy()
 
-            # TRUE per-frame animated cartoon robot composited over background region (fast numpy alpha blend!)
+            # TRUE per-frame animated cartoon robot composited cleanly over studio stage
             talk = float(env[f_i])
             bot_rgba = np.asarray(_draw_robot_character(mood=mood, t=t_sec, talk_level=talk, out_size=(bot_w, bot_h)), dtype=np.uint8)
             roi = frame[bot_y : bot_y + bot_h, bot_x : bot_x + bot_w]
@@ -1331,7 +1534,7 @@ def render_ai_reel(
             blended = bot_rgba[:, :, :3].astype(np.float32) * a + roi.astype(np.float32) * (1.0 - a)
             frame[bot_y : bot_y + bot_h, bot_x : bot_x + bot_w] = blended.astype(np.uint8)
 
-            # Smooth timeline progress bar under subtitle pill
+            # Smooth timeline progress bar
             frame[bar_y0:bar_y1, bar_x0:bar_x1] = (24, 34, 58)
             prog = min(1.0, (global_frame + 1) / max(1, total_frames))
             fill_x = bar_x0 + int((bar_x1 - bar_x0) * prog)

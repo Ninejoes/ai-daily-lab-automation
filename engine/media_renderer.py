@@ -1038,8 +1038,20 @@ def render_ai_photo_card(
     return output_path
 
 
+_GEMINI_TTS_CIRCUIT_OPEN = False
+
+
+def reset_gemini_tts_circuit() -> None:
+    """Reset per-run Gemini TTS HTTP 429 circuit breaker (used by tests)."""
+    global _GEMINI_TTS_CIRCUIT_OPEN
+    _GEMINI_TTS_CIRCUIT_OPEN = False
+
+
 def _synthesize_gemini_tts(text: str, out_raw: Path, api_key: str) -> bool:
     """Expressive sarcastic-yet-lovable Thai cartoon robot voice via Gemini 3.8 Flash TTS."""
+    global _GEMINI_TTS_CIRCUIT_OPEN
+    if _GEMINI_TTS_CIRCUIT_OPEN:
+        return False
     model = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip()
     voice = os.environ.get("GEMINI_TTS_VOICE", GEMINI_TTS_VOICE).strip() or GEMINI_TTS_VOICE
     style = (
@@ -1088,6 +1100,10 @@ def _synthesize_gemini_tts(text: str, out_raw: Path, api_key: str) -> bool:
                 if encoded:
                     out_raw.write_bytes(base64.b64decode(encoded))
                     return out_raw.exists() and out_raw.stat().st_size > 200
+            if resp.status_code == 429:
+                _GEMINI_TTS_CIRCUIT_OPEN = True
+                logger.warning("Gemini TTS HTTP 429 — circuit breaker OPEN; switching remaining beats directly to Edge-TTS.")
+                return False
             logger.warning("Gemini TTS HTTP %s (attempt %d/3)", resp.status_code, attempt + 1)
             if resp.status_code in (400, 401, 403, 404):
                 return False

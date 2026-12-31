@@ -12,13 +12,42 @@ from pathlib import Path
 from engine.ai_content_writer import select_next_ai_lab_post
 from engine.ai_news_fetcher import download_best_ai_photo
 from engine.comment_responder import process_pending_facebook_comments
-from engine.fb_publisher import notify_telegram_status, publish_fb_photo_post, publish_fb_reel
+from engine.fb_publisher import publish_fb_photo_post, publish_fb_reel
 from engine.history_store import record_posted_item
 from engine.media_renderer import render_ai_photo_card, render_ai_reel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
+
+
+def _report_post(page, post, fb, yt=None):
+    import logging
+    import requests
+
+    log = logging.getLogger(__name__)
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat:
+        log.warning("Telegram not configured")
+        return
+    status = f"✅ {page}\n{post.title}\nFacebook {fb}"
+    if yt and str(yt).startswith("https://"):
+        status += f"\nYouTube {yt}"
+    try:
+        caption = post.caption.strip()
+        for message in [status] + [caption[n:n+4000] for n in range(0, len(caption), 4000)]:
+            result = requests.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": chat, "text": message, "disable_web_page_preview": True},
+                timeout=12,
+            )
+            if not result.ok or not result.json().get("ok"):
+                log.warning("Telegram rejected message (HTTP %s)", result.status_code)
+                return
+        log.info("Telegram report sent")
+    except Exception:
+        log.warning("Telegram delivery failed")
 
 
 def _prepare_discussion(item, history, publishing):
@@ -156,7 +185,7 @@ def run_publish_pipeline(
                 fb_result=fb_status,
                 history_path=history_path,
             )
-            notify_telegram_status(post.title, mode, fb_status)
+            _report_post("AI Daily Lab", post, fb_status)
 
         return {
             "title": post.title,

@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '45 23 * * *'
-  # Direct daily publishing runs natively on schedule in publish-ai-lab.yml (no GH_PAT relay needed)
 
 permissions:
   contents: read
@@ -38,11 +37,9 @@ jobs:
           bkk_now = now + datetime.timedelta(hours=7)
           print(f"[AI Daily Lab Scheduler] Bangkok now: {bkk_now.strftime('%Y-%m-%d %H:%M:%S')} ICT", flush=True)
 
-          # 4 balanced daily slots ICT (2 Photo Posts + 2 Reels, zero spam):
-          # 09:00 photo-news, 12:30 reel, 16:00 photo-prompt, 20:00 reel
+          # Bangkok ICT 09:00, 16:00, 20:00
           slot_specs_utc = [
               (2, 0, "photo-news"),
-              (5, 30, "reel"),
               (9, 0, "photo-prompt"),
               (13, 0, "reel"),
           ]

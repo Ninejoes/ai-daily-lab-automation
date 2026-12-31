@@ -1453,6 +1453,32 @@ _AI_LAB_THEMES = (
 )
 
 
+def _safe_short_label(text: str, limit: int = 24) -> str:
+    """Trim Thai headline at a word boundary without slicing words or leaving lone characters."""
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= limit:
+        return clean
+    try:
+        from pythainlp import word_tokenize
+        out = ""
+        for tok in word_tokenize(clean, keep_whitespace=True):
+            if len(out) + len(tok) > limit and out.strip():
+                break
+            out += tok
+        return out.strip() or clean[:limit].strip()
+    except Exception:
+        sp = clean[:limit].rfind(" ")
+        if sp >= int(limit * 0.55):
+            return clean[:sp].strip()
+        # Keep Thai combining marks & leading vowels attached
+        cut = limit
+        while cut > 6 and clean[cut - 1] in "เแโใไ":
+            cut -= 1
+        while cut < len(clean) and clean[cut] in "ะาำๅัิีึืุู็่้๊๋์":
+            cut += 1
+        return clean[:cut].strip()
+
+
 def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     from PIL import Image, ImageDraw, ImageOps
     import hashlib, math
@@ -1476,9 +1502,9 @@ def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     # Soft ambient geometric glow circles (3D-inspired depth matching Image 5)
     glow = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.ellipse((-120, 420, 560, 1100), fill=(255, 255, 255, 22))
-    gd.ellipse((620, 180, 1200, 760), fill=(*Image.new('RGB', (1, 1), accent).getpixel((0, 0)), 34))
-    gd.ellipse((120, 1120, 960, 1820), fill=(*Image.new('RGB', (1, 1), primary).getpixel((0, 0)), 44))
+    gd.ellipse((-120, 420, 560, 1100), fill=(255, 255, 255, 26))
+    gd.ellipse((620, 140, 1200, 720), fill=(*Image.new('RGB', (1, 1), accent).getpixel((0, 0)), 44))
+    gd.ellipse((100, 1080, 980, 1840), fill=(*Image.new('RGB', (1, 1), primary).getpixel((0, 0)), 54))
     base = Image.alpha_composite(base.convert('RGBA'), glow).convert('RGB')
     d = ImageDraw.Draw(base)
 
@@ -1489,57 +1515,59 @@ def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     d.ellipse((74 + bw + 4, 92, 74 + bw + 16, 104), fill=accent)
 
     bot_x, bot_y, bot_size = 290, 760, 430
-    mood = getattr(beat, 'mood', None) or ('shocked' if layout == 0 else 'thinking' if layout == 1 else 'happy' if layout == 2 else 'celebrate')
+    mood_map = {'happy': 'laughing', 'celebrate': 'smug', 'thinking': 'facepalm'}
+    raw_mood = getattr(beat, 'mood', None) or ('shocked' if layout == 0 else 'facepalm' if layout == 1 else 'laughing' if layout == 2 else 'smug')
+    mood = mood_map.get(raw_mood, raw_mood)
 
     if layout == 0:
         # Beat 0: Hook headline + tilted bright orange pill highlight + robot below
-        label(title, 76, 168, 848, 280, 76, ink, True)
+        label(title, 76, 168, 928, 280, 76, ink, True)
         if bullet:
-            pill = Image.new('RGBA', (780, 126), (0, 0, 0, 0))
+            pill = Image.new('RGBA', (820, 134), (0, 0, 0, 0))
             pd = ImageDraw.Draw(pill)
-            pd.rounded_rectangle((8, 12, 772, 114), radius=48, fill=accent)
-            _editorial_lines(pill, bullet, font, 32, 18, 716, 90, 50, ink, True)
+            pd.rounded_rectangle((8, 12, 812, 122), radius=50, fill=accent)
+            _editorial_lines(pill, _safe_short_label(bullet, 30), font, 32, 18, 756, 98, 48, ink, True)
             rot = pill.rotate(2.2, resample=Image.Resampling.BICUBIC, expand=True)
-            base.paste(rot, (500 - rot.width // 2, 468), rot)
-        bot_x, bot_y, bot_size = 250, 680, 500
+            base.paste(rot, (540 - rot.width // 2, 468), rot)
+        bot_x, bot_y, bot_size = 290, 680, 500
     elif layout == 1:
-        # Beat 1: Sticky-note "ก่อน" card with pushpin + red underline + thinking robot
-        note = Image.new('RGBA', (720, 540), (0, 0, 0, 0))
+        # Beat 1: Purple sticky-note "ก่อน" card with pushpin + red underline + thinking robot
+        note = Image.new('RGBA', (760, 560), (0, 0, 0, 0))
         nd = ImageDraw.Draw(note)
-        nd.rounded_rectangle((22, 34, 698, 520), radius=34, fill=(10, 10, 24, 90))
-        nd.rounded_rectangle((12, 22, 688, 508), radius=34, fill=note_bg)
-        _editorial_lines(note, "ก่อน", font, 60, 70, 560, 120, 92, "#1f1833", True)
-        nd.line((180, 200, 520, 188), fill="#e11d48", width=12)
-        _editorial_lines(note, title, font, 54, 226, 592, 220, 56, "#1f1833", True)
+        nd.rounded_rectangle((22, 34, 738, 540), radius=34, fill=(10, 10, 24, 110))
+        nd.rounded_rectangle((12, 22, 728, 528), radius=34, fill=note_bg)
+        _editorial_lines(note, "ก่อน", font, 60, 70, 608, 124, 96, "#1f1833", True)
+        nd.line((195, 206, 545, 192), fill="#e11d48", width=13)
+        _editorial_lines(note, title, font, 54, 232, 632, 230, 54, "#1f1833", True)
         # Orange pushpin
-        nd.ellipse((322, 0, 378, 56), fill=accent, outline="#ffffff", width=4)
+        nd.ellipse((342, 0, 398, 56), fill=accent, outline="#ffffff", width=4)
         rot = note.rotate(3.5, resample=Image.Resampling.BICUBIC, expand=True)
-        base.paste(rot, (500 - rot.width // 2, 178), rot)
-        bot_x, bot_y, bot_size = 270, 770, 440
+        base.paste(rot, (540 - rot.width // 2, 178), rot)
+        bot_x, bot_y, bot_size = 320, 770, 440
     elif layout == 2:
         # Beat 2: Clean cream card "หลัง" with purple & orange stacked pills + happy robot
-        bot_x, bot_y, bot_size = 285, 165, 430
-        d.rounded_rectangle((96, 578, 904, 1140), radius=48, fill=card_bg)
-        label("หลัง", 140, 616, 720, 110, 78, "#22183a", True)
-        d.rounded_rectangle((150, 756, 850, 898), radius=34, fill=primary)
-        label(title, 180, 766, 640, 122, 46, ink, True)
-        d.rounded_rectangle((150, 928, 850, 1070), radius=34, fill=accent)
-        label(bullet or "สรุปชัด ทำตามได้ทันที!", 180, 938, 640, 122, 46, ink, True)
+        bot_x, bot_y, bot_size = 325, 162, 430
+        d.rounded_rectangle((96, 578, 984, 1146), radius=48, fill=card_bg)
+        label("หลัง", 140, 616, 800, 110, 78, "#22183a", True)
+        d.rounded_rectangle((150, 754, 930, 898), radius=34, fill=primary)
+        label(_safe_short_label(title, 32), 180, 764, 720, 122, 46, ink, True)
+        d.rounded_rectangle((150, 928, 930, 1072), radius=34, fill=accent)
+        label(_safe_short_label(bullet or "สรุปชัด ทำตามได้ทันที!", 34), 180, 938, 720, 122, 44, ink, True)
     else:
         # Beat 3: Orange headline banner + white sub-pill + 3 stacked puzzle cards + cheerful robot
-        d.rounded_rectangle((84, 168, 916, 314), radius=42, fill=accent)
-        label(title, 112, 178, 776, 124, 58, ink, True)
+        d.rounded_rectangle((84, 168, 996, 316), radius=42, fill=accent)
+        label(_safe_short_label(title, 30), 112, 178, 856, 126, 56, ink, True)
         if bullet:
-            d.rounded_rectangle((124, 336, 876, 428), radius=36, fill=card_bg)
-            label(bullet, 148, 344, 704, 76, 38, "#22183a", True)
-        steps = [b.headline[:24] for b in post.beats[:3]]
+            d.rounded_rectangle((124, 338, 956, 430), radius=36, fill=card_bg)
+            label(_safe_short_label(bullet, 38), 148, 346, 784, 76, 36, "#22183a", True)
+        steps = [_safe_short_label(b.headline, 24) for b in post.beats[:3]]
         colors = [primary, accent, card_bg]
         txt_cols = [ink, ink, "#22183a"]
         for s_i, (stxt, sc, tc) in enumerate(zip(steps, colors, txt_cols)):
             sy = 496 + s_i * 184
-            d.rounded_rectangle((100, sy, 600, sy + 158), radius=36, fill=sc)
-            label(f"{s_i + 1}. {stxt}", 132, sy + 20, 440, 118, 36, tc, False)
-        bot_x, bot_y, bot_size = 540, 620, 410
+            d.rounded_rectangle((86, sy, 636, sy + 158), radius=36, fill=sc)
+            label(f"{s_i + 1}. {stxt}", 118, sy + 18, 490, 122, 34, tc, False)
+        bot_x, bot_y, bot_size = 640, 620, 390
 
     chunks = _wrap_text(beat.spoken_script, ImageFont.truetype(str(font), 46), 780, max_lines=200) or ['']
     weights = [max(1, len(c)) for c in chunks]

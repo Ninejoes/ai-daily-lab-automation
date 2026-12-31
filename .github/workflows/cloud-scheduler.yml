@@ -37,17 +37,20 @@ jobs:
           bkk_now = now + datetime.timedelta(hours=7)
           print(f"[AI Daily Lab Scheduler] Bangkok now: {bkk_now.strftime('%Y-%m-%d %H:%M:%S')} ICT", flush=True)
 
-          # Bangkok ICT 09:00, 16:00, 20:00
+          # Anti-spam staggered Bangkok ICT slots: 08:47, 13:24, 20:28 (+ daily deterministic jitter ±4m)
+          import hashlib
           slot_specs_utc = [
-              (2, 0, "reel"),
-              (9, 0, "reel"),
-              (13, 0, "reel"),
+              (1, 47, "reel"),   # 08:47 ICT
+              (6, 24, "reel"),   # 13:24 ICT
+              (13, 28, "reel"),  # 20:28 ICT
           ]
           candidates = []
           for day_offset in (0, 1):
               base_date = (now + datetime.timedelta(days=day_offset)).date()
               for h, m, mode in slot_specs_utc:
-                  dt = datetime.datetime(base_date.year, base_date.month, base_date.day, h, m, 0, tzinfo=datetime.timezone.utc)
+                  jseed = int(hashlib.sha256(f"ailab|{base_date.isoformat()}|{h}:{m}".encode()).hexdigest()[:6], 16)
+                  jitter_m = (jseed % 9) - 4  # -4..+4 min daily jitter
+                  dt = datetime.datetime(base_date.year, base_date.month, base_date.day, h, m, 0, tzinfo=datetime.timezone.utc) + datetime.timedelta(minutes=jitter_m)
                   if (dt - now).total_seconds() > 45:
                       candidates.append((dt, mode))
           candidates.sort(key=lambda x: x[0])

@@ -1442,55 +1442,129 @@ def _editorial_lines(canvas, text, font_path, x, y, width, height, size, color, 
         box = font.getbbox(line)
         draw.text((left, top + (step - box[3] - box[1]) / 2), line, font=font, fill=color)
 
+_AI_LAB_THEMES = (
+    # (name, bg_top, bg_bot, primary, accent, card_bg, ink, note_bg)
+    ("purple_orange", "#4e2a84", "#271447", "#7c4dff", "#ff7a18", "#fff6ec", "#ffffff", "#d8b4fe"),
+    ("cobalt_coral", "#1d3d8f", "#0d1f4f", "#3b82f6", "#ff6b4a", "#fff7f2", "#ffffff", "#bfdbfe"),
+    ("teal_amber", "#0f5257", "#062a2e", "#14b8a6", "#f59e0b", "#fffbeb", "#ffffff", "#99f6e4"),
+    ("indigo_lime", "#2a2b6e", "#14153d", "#6366f1", "#fb923c", "#fff7ed", "#ffffff", "#c7d2fe"),
+    ("plum_cyan", "#5b2166", "#250c2b", "#a855f7", "#22d3ee", "#f5faff", "#ffffff", "#f5d0fe"),
+    ("slate_sunset", "#2c354f", "#141928", "#60a5fa", "#ff7a18", "#fff8f1", "#ffffff", "#e2e8f0"),
+)
+
+
 def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     from PIL import Image, ImageDraw, ImageOps
-    import math, unicodedata
+    import hashlib, math
     beat = post.beats[idx]
     font = fonts_dir / 'Kanit-Bold.ttf'
-    variant = (sum(map(ord, post.title)) + idx) % 3
+    digest = int(hashlib.sha256(f"{post.title}|{idx}".encode("utf-8")).hexdigest()[:8], 16)
+    theme_idx = (digest + datetime.now(ZoneInfo("Asia/Bangkok")).toordinal()) % len(_AI_LAB_THEMES)
+    _, bg_top, bg_bot, primary, accent, card_bg, ink, note_bg = _AI_LAB_THEMES[theme_idx]
+    layout = idx % 4  # 0=Hook pill, 1=Before sticky note, 2=After board, 3=3-step puzzle stack
     n = len(env)
     title = beat.headline or post.title
     bullet = (beat.bullet or '').strip()
     if bullet == title.strip():
         bullet = ''
+
     def label(*args):
         _editorial_lines(base, args[0], font, *args[1:])
-    ink, accent, edge = '#f6fbff', '#63ffd8', '#071329'
-    base = Image.new('RGB',(1080,1920),edge)
+
+    base = ImageOps.colorize(Image.linear_gradient('L').resize((1080, 1920)), bg_bot, bg_top)
     d = ImageDraw.Draw(base)
-    for x in range(0,1080,60):
-        d.line((x,0,x,1920),fill='#132643')
-    for y in range(0,1920,60):
-        d.line((0,y,1080,y),fill='#132643')
-    d.polygon([(0,715),(1080,590),(1080,1140),(0,1265)],fill=['#304ebc','#6444bf','#006f80'][variant])
-    label('AI DAILY LAB    /    %02d' % (idx+1),94,170,800,74,42,accent)
-    label(title,90,260,810,330,90,ink)
-    left = variant == 1
-    label(bullet,480 if left else 94,745,412,355,52,ink)
-    bx = 44 if left else 508
-    chunks = _wrap_text(beat.spoken_script, ImageFont.truetype(str(font),48), 792, max_lines=200) or ['']
+    # Soft ambient geometric glow circles (3D-inspired depth matching Image 5)
+    glow = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse((-120, 420, 560, 1100), fill=(255, 255, 255, 22))
+    gd.ellipse((620, 180, 1200, 760), fill=(*Image.new('RGB', (1, 1), accent).getpixel((0, 0)), 34))
+    gd.ellipse((120, 1120, 960, 1820), fill=(*Image.new('RGB', (1, 1), primary).getpixel((0, 0)), 44))
+    base = Image.alpha_composite(base.convert('RGBA'), glow).convert('RGB')
+    d = ImageDraw.Draw(base)
+
+    # Top-left clean brand mark "AI Daily Lab." with orange dot matching Image 5
+    f_brand = ImageFont.truetype(str(font), 38)
+    bw = int(f_brand.getlength("AI Daily Lab"))
+    d.text((74, 62), "AI Daily Lab", font=f_brand, fill=ink)
+    d.ellipse((74 + bw + 4, 92, 74 + bw + 16, 104), fill=accent)
+
+    bot_x, bot_y, bot_size = 290, 760, 430
+    mood = getattr(beat, 'mood', None) or ('shocked' if layout == 0 else 'thinking' if layout == 1 else 'happy' if layout == 2 else 'celebrate')
+
+    if layout == 0:
+        # Beat 0: Hook headline + tilted bright orange pill highlight + robot below
+        label(title, 76, 168, 848, 280, 76, ink, True)
+        if bullet:
+            pill = Image.new('RGBA', (780, 126), (0, 0, 0, 0))
+            pd = ImageDraw.Draw(pill)
+            pd.rounded_rectangle((8, 12, 772, 114), radius=48, fill=accent)
+            _editorial_lines(pill, bullet, font, 32, 18, 716, 90, 50, ink, True)
+            rot = pill.rotate(2.2, resample=Image.Resampling.BICUBIC, expand=True)
+            base.paste(rot, (500 - rot.width // 2, 468), rot)
+        bot_x, bot_y, bot_size = 250, 680, 500
+    elif layout == 1:
+        # Beat 1: Sticky-note "ก่อน" card with pushpin + red underline + thinking robot
+        note = Image.new('RGBA', (720, 540), (0, 0, 0, 0))
+        nd = ImageDraw.Draw(note)
+        nd.rounded_rectangle((22, 34, 698, 520), radius=34, fill=(10, 10, 24, 90))
+        nd.rounded_rectangle((12, 22, 688, 508), radius=34, fill=note_bg)
+        _editorial_lines(note, "ก่อน", font, 60, 70, 560, 120, 92, "#1f1833", True)
+        nd.line((180, 200, 520, 188), fill="#e11d48", width=12)
+        _editorial_lines(note, title, font, 54, 226, 592, 220, 56, "#1f1833", True)
+        # Orange pushpin
+        nd.ellipse((322, 0, 378, 56), fill=accent, outline="#ffffff", width=4)
+        rot = note.rotate(3.5, resample=Image.Resampling.BICUBIC, expand=True)
+        base.paste(rot, (500 - rot.width // 2, 178), rot)
+        bot_x, bot_y, bot_size = 270, 770, 440
+    elif layout == 2:
+        # Beat 2: Clean cream card "หลัง" with purple & orange stacked pills + happy robot
+        bot_x, bot_y, bot_size = 285, 165, 430
+        d.rounded_rectangle((96, 578, 904, 1140), radius=48, fill=card_bg)
+        label("หลัง", 140, 616, 720, 110, 78, "#22183a", True)
+        d.rounded_rectangle((150, 756, 850, 898), radius=34, fill=primary)
+        label(title, 180, 766, 640, 122, 46, ink, True)
+        d.rounded_rectangle((150, 928, 850, 1070), radius=34, fill=accent)
+        label(bullet or "สรุปชัด ทำตามได้ทันที!", 180, 938, 640, 122, 46, ink, True)
+    else:
+        # Beat 3: Orange headline banner + white sub-pill + 3 stacked puzzle cards + cheerful robot
+        d.rounded_rectangle((84, 168, 916, 314), radius=42, fill=accent)
+        label(title, 112, 178, 776, 124, 58, ink, True)
+        if bullet:
+            d.rounded_rectangle((124, 336, 876, 428), radius=36, fill=card_bg)
+            label(bullet, 148, 344, 704, 76, 38, "#22183a", True)
+        steps = [b.headline[:24] for b in post.beats[:3]]
+        colors = [primary, accent, card_bg]
+        txt_cols = [ink, ink, "#22183a"]
+        for s_i, (stxt, sc, tc) in enumerate(zip(steps, colors, txt_cols)):
+            sy = 496 + s_i * 184
+            d.rounded_rectangle((100, sy, 600, sy + 158), radius=36, fill=sc)
+            label(f"{s_i + 1}. {stxt}", 132, sy + 20, 440, 118, 36, tc, False)
+        bot_x, bot_y, bot_size = 540, 620, 410
+
+    chunks = _wrap_text(beat.spoken_script, ImageFont.truetype(str(font), 46), 780, max_lines=200) or ['']
     weights = [max(1, len(c)) for c in chunks]
     ends = np.cumsum(weights) * n / sum(weights)
     last = -1
     for frame in range(n):
         t = frame / fps
-        part = min(len(chunks)-1, int(np.searchsorted(ends, frame, side='right')))
+        part = min(len(chunks) - 1, int(np.searchsorted(ends, frame, side='right')))
         if part != last:
             layer = base.copy()
-            _editorial_lines(layer, chunks[part], font, 96, 1290, 804, 222, 48, ink, True)
+            pen_sub = ImageDraw.Draw(layer)
+            pen_sub.rounded_rectangle((74, 1264, 926, 1512), radius=34, fill=(14, 10, 28))
+            _editorial_lines(layer, chunks[part], font, 104, 1284, 792, 210, 46, ink, True)
             last = part
         out = layer.copy()
         pen = ImageDraw.Draw(out)
-        bot = _draw_robot_character(mood=getattr(beat,'mood',None) or 'eye_roll',t=t,talk_level=float(env[frame]),out_size=(422,422)).convert('RGBA')
-        out.paste(bot,(bx,693+int(12*math.sin(3*t))),bot)
-        for k in range(28):
-            height = int(6 + (1+math.sin(k*.62+t*6))*13)
-            pen.line((97+29*k,1204-height,97+29*k,1204+height),fill=accent,width=7)
-        pen.rectangle((100, 1550, 100 + int(794 * (idx + (frame+1)/n) / len(post.beats)), 1555), fill=accent)
+        bot = _draw_robot_character(mood=mood, t=t, talk_level=float(env[frame]), out_size=(bot_size, bot_size)).convert('RGBA')
+        out.paste(bot, (bot_x, bot_y + int(10 * math.sin(3 * t))), bot)
+        # Subtle progress bar
+        pen.rounded_rectangle((100, 1546, 894, 1558), 6, fill="#4c3b6d")
+        pen.rounded_rectangle((100, 1546, 100 + int(794 * (idx + (frame + 1) / n) / max(1, len(post.beats))), 1558), 6, fill=accent)
         if (w, h) != out.size:
-            wide = Image.new('RGB', (w,h), edge)
-            small = ImageOps.contain(out, (w,h))
-            wide.paste(small, ((w-small.width)//2, (h-small.height)//2))
+            wide = Image.new('RGB', (w, h), bg_bot)
+            small = ImageOps.contain(out, (w, h))
+            wide.paste(small, ((w - small.width) // 2, (h - small.height) // 2))
             out = wide
         yield out.tobytes()
 

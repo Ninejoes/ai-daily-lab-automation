@@ -302,15 +302,15 @@ def _call_gemini_json(system_prompt: str, user_prompt: str, api_key: str) -> dic
 
 
 def _build_hashtags(title: str, category: str) -> list[str]:
-    base = ["#AIบ่นมนุษย์", "#AIDailyLab", "#AI", "#เอไอ", "#มนุษย์เงินเดือน"]
+    base = ["#AIDailyLab", "#AITHAI", "#เครื่องมือAI", "#GenerativeAI", "#AIบ่นมนุษย์"]
     low = f"{title} {category}".lower()
     if any(k in low for k in ("chatgpt", "openai", "gpt")):
-        base.append("#ChatGPT")
+        base.append("#ChatGPTthailand")
     if "gemini" in low or "notebooklm" in low:
         base.append("#Gemini")
     if "prompt" in low or "ทริค" in low:
         base.append("#PromptAI")
-    return base[:7]
+    return base[:6]
 
 
 def _clean_cut(text: str, limit: int) -> str:

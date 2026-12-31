@@ -37,12 +37,13 @@ jobs:
           bkk_now = now + datetime.timedelta(hours=7)
           print(f"[AI Daily Lab Scheduler] Bangkok now: {bkk_now.strftime('%Y-%m-%d %H:%M:%S')} ICT", flush=True)
 
-          # Anti-spam staggered Bangkok ICT slots: 08:47, 13:24, 20:28 (+ daily deterministic jitter ±4m)
+          # SEO-timed anti-spam Bangkok ICT slots: 08:12, 12:52, 20:14 (+ daily deterministic jitter ±4m)
+          # Aligned to Thailand IT/AI peaks (pre-work tip, lunch prompt break, 20:00-22:00 developer prime time)!
           import hashlib
           slot_specs_utc = [
-              (1, 47, "reel"),   # 08:47 ICT
-              (6, 24, "reel"),   # 13:24 ICT
-              (13, 28, "reel"),  # 20:28 ICT
+              (1, 12, "reel"),   # 08:12 ICT — morning pre-work AI workflow tip
+              (5, 52, "reel"),   # 12:52 ICT — lunchtime tool/prompt breakdown
+              (13, 14, "reel"),  # 20:14 ICT — prime IT/AI night window
           ]
           candidates = []
           for day_offset in (0, 1):

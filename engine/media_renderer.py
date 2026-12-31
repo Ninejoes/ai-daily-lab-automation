@@ -1418,7 +1418,9 @@ def render_ai_reel(
     _ = hero_photo  # Cartoon robot host is the animated star!
     fps = 30
     fade_frames = 7  # smooth scene transition
-    use_studio = os.environ.get("AI_LAB_VISUAL_STYLE", "studio").strip().lower() != "comic"
+    style = os.environ.get("AI_LAB_VISUAL_STYLE", "auto").strip().lower()
+    if not post.beats or any(not b.spoken_script.strip() for b in post.beats):
+        raise ValueError("Each AI Lab scene needs spoken content")
 
     # Step 1: Synthesize all beat voices first so exact duration decides 9:16 vs 16:9
     voice_paths: list[Path] = []
@@ -1442,6 +1444,9 @@ def render_ai_reel(
     # Step 2: Select canvas strictly by duration (< 180s -> 9:16, >= 180s -> 16:9)
     w, h, aspect = resolve_ai_video_dimensions(total_dur, force_aspect=force_aspect)
     is_land = aspect == "16:9"
+    # Reserve the comic stage for conversational clips; keep demos and news in studio.
+    comedy = "บ่น" in (post.beats[0].tag or "") or "บ่น" in (post.category or "")
+    use_studio = is_land or not (style == "comic" or (style == "auto" and comedy))
     if use_studio:
         if is_land:
             bot_w, bot_h = 620, 620

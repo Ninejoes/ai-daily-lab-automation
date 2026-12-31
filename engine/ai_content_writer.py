@@ -336,19 +336,12 @@ def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
     q = ep.get("question", "ใครเคยเป็นแบบนี้บ้าง คอมเมนต์มาสารภาพเลยครับ!")
     raw_moods = ep.get("moods") or ["angry_rant", "eye_roll", "facepalm", "smug"]
     moods = [_norm_mood(raw_moods[i] if i < len(raw_moods) else "eye_roll") for i in range(4)]
-    caption = (
-        f"🤖【{ep['title']}】\n\n"
-        f"{ep['summary']}\n\n"
-        + "\n".join(f"• {b}" for b in bullets)
-        + f"\n\n💬 {q}\n"
-        + "🔔 กดติดตาม AI Daily Lab ไว้ฟังบอทบ่นมนุษย์และแอบแจกทริค AI ทุกวันนะครับ!\n\n"
-        + " ".join(tags)
-    )
+    caption = "\n\n".join([ep["title"], ep["summary"], "\n".join(bullets), " ".join(tags[:3])])
     beats = [
-        AIReelBeat("hook", "AI บ่นมนุษย์!", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"ขอพื้นที่ให้บอทบ่นมนุษย์หน่อยครับ! {ep['title']}", mood=moods[0]),
+        AIReelBeat("hook", "AI บ่นมนุษย์!", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"{ep['title']}", mood=moods[0]),
         AIReelBeat("scene1", "พฤติกรรมจริง", "สิ่งที่มนุษย์ทำทุกวัน", _clean_cut(bullets[0], 95), bullets[0], mood=moods[1]),
         AIReelBeat("scene2", "ความในใจบอท", "ขอพูดตรงๆ เลยนะ!", _clean_cut(bullets[1], 95), f"{bullets[1]} แล้วก็ {bullets[2]}", mood=moods[2]),
-        AIReelBeat("cta", "สารภาพมาเลย", "คอมเมนต์มาเถียงกัน!", _clean_cut(q, 95), f"{q} กดติดตาม AI Daily Lab ไว้ฟังผมบ่นต่อทุกวันนะครับ!", mood=moods[3]),
+        AIReelBeat("cta", "ลองคิดดู", _clean_cut(ep["title"], 65), _clean_cut(q, 95), q, mood=moods[3]),
     ]
     return AILabPost(
         title=ep["title"],
@@ -373,13 +366,13 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
             "ภาษาไทยพูดจริง เป็นธรรมชาติ จิกกัดขำๆ เจ็บแต่ฮา (ไม่หยาบคายรุนแรง ไม่เกลียดชัง ไม่โจมตีบุคคลเฉพาะ "
             "และห้ามแอบอ้างเป็นแพทย์หรือที่ปรึกษาการเงินจริง) "
             "ห้ามทักทายคำว่าสวัสดี เปิดด้วยเคสจริง/พฤติกรรมมนุษย์ที่เห็นภาพทันที แยกความเข้าใจผิดออกจากข้อเท็จจริง "
-            "ยอมรับข้อจำกัดของข้อมูลอย่างตรงไปตรงมา และปิดด้วยประโยคจำง่าย + คำถามชวนคอมเมนต์ "
+            "ยอมรับข้อจำกัดของข้อมูลอย่างตรงไปตรงมา และปิดด้วยประโยคจำง่าย พร้อมตัวอย่างงานจริงหนึ่งอย่างและข้อจำกัดที่ต้องตรวจ โดยห้ามแต่งข้อมูล "
             "เลือก mood ให้ตรงอารมณ์แต่ละฉากจากรายการ: "
             "angry_rant, eye_roll, shocked, facepalm, smug, laughing "
             "ตอบเป็น JSON เท่านั้น: "
             '{"title":"พาดหัวไทยกวนๆ แต่มีสาระ ไม่เกิน 85 ตัว","summary":"สรุปประเด็น 2 ประโยคมุมมองเพื่อน AI ทำการบ้านมาเล่า",'
             '"bullets":["ข้อเท็จจริง/ประเด็นบ่น 1","จุดที่คนมักเข้าใจผิด 2","ทริคใช้งานจริงหรือข้อควรระวัง 3"],'
-            '"caption":"แคปชั่น Facebook สไตล์เพื่อน AI บ่นมนุษย์ + คำถามชวนคอมเมนต์",'
+            '"caption":"แคปชั่น Facebook สไตล์เพื่อน AI บ่นมนุษย์ พร้อมตัวอย่างงานจริงหนึ่งอย่างและข้อจำกัดที่ต้องตรวจ โดยห้ามแต่งข้อมูล",'
             '"beats":[{"beat_id":"hook","tag":"เปิดเรื่อง!","headline":"...","bullet":"...","spoken_script":"บทพูดกวนๆ จริงใจ 30-42 คำ","mood":"angry_rant"},'
             '{"beat_id":"what","tag":"แยกข้อเท็จจริง","headline":"...","bullet":"...","spoken_script":"...","mood":"eye_roll"},'
             '{"beat_id":"rant","tag":"จุดที่พลาดบ่อย","headline":"...","bullet":"...","spoken_script":"...","mood":"facepalm"},'
@@ -405,7 +398,7 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
             ]
             bullets = [str(x).strip() for x in (obj.get("bullets") or []) if str(x).strip()][:3]
             cap = str(obj.get("caption", "")).strip()
-            tag_line = " ".join(tags)
+            tag_line = " ".join(tags[:3])
             if "#" not in cap:
                 cap = f"{cap}\n\n{tag_line}"
             if all(b.spoken_script.strip() for b in beats):
@@ -429,19 +422,12 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
 def _playbook_to_post(pb: dict[str, Any]) -> AILabPost:
     tags = _build_hashtags(pb["title"], pb["category"])
     bullets = list(pb["bullets"])[:3]
-    caption = (
-        f"⚡【{pb['title']}】\n"
-        f"(บ่นมนุษย์เสร็จแล้ว มาแจกสูตรใช้ AI ให้เก่งขึ้นบ้างครับ เดี๋ยวจะหาว่าบ่นอย่างเดียว! 😅)\n\n"
-        f"{pb['summary']}\n\n"
-        f"🛠️ 3 ขั้นตอนเอาไปใช้ได้ทันที:\n" + "\n".join(f"• {b}" for b in bullets) + "\n\n"
-        f"💬 อยากได้ Prompt เรื่องไหนอีก คอมเมนต์สั่งแอดมินไว้ได้เลยครับ!\n\n"
-        + " ".join(tags)
-    )
+    caption = "\n\n".join([pb["title"], pb["summary"], "\n".join(f"{n}. {b}" for n, b in enumerate(bullets, 1)), " ".join(tags[:3])])
     beats = [
-        AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"บ่นไปหลายรอบแล้ว วันนี้ขอแจกสูตรใช้งานจริงบ้างครับ! {pb['title']}", mood="smug"),
+        AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"{pb['title']}", mood="smug"),
         AIReelBeat("step1", "STEP 1", "ตั้งต้นให้ถูกวิธี", _clean_cut(bullets[0], 95), bullets[0], mood="eye_roll"),
         AIReelBeat("step2", "STEP 2 & 3", "ต่อยอดใช้งานจริง", _clean_cut(bullets[1], 95), f"{bullets[1]} และ {bullets[2]}", mood="shocked"),
-        AIReelBeat("cta", "AI DAILY LAB", "เซฟเก็บไว้ใช้เลย", "คอมเมนต์หัวข้อที่อยากให้สอนต่อ!", "ลองเอาไปปรับใช้กับงานวันนี้ดูนะครับ ติดตรงไหนคอมเมนต์ถามไว้ได้เลยครับ", mood="laughing"),
+        AIReelBeat("cta", "ตรวจผล", "ลองกับงานหนึ่งชิ้น", "เช็กข้อมูลกับต้นฉบับ", "ลองเทียบผลกับงานเดิมหนึ่งชิ้น ดูว่าประหยัดเวลาตรงไหน และจุดไหนยังต้องแก้เองครับ", mood="laughing"),
     ]
     return AILabPost(
         title=pb["title"],
@@ -487,7 +473,13 @@ def select_next_ai_lab_post(
             if not is_topic_duplicate(pb["title"], pb["source_url"], posted_records=posted_records, fb_titles=fb_titles):
                 return _playbook_to_post(pb)
 
-    # 09:00 & 20:00: Prioritize authentic unused "AI บ่นมนุษย์" episodes first!
+    # Reserve morning photos for sourced updates when available.
+    if key and slot_mode == "morning_news" and datetime.now(ZoneInfo("Asia/Bangkok")).hour < 12:
+        for item in fetch_latest_ai_news():
+            if not is_topic_duplicate(item.title, item.link, posted_records=posted_records, fb_titles=fb_titles):
+                candidate = _news_to_post(item, key)
+                if not is_topic_duplicate(candidate.title, candidate.source_url, posted_records=posted_records, fb_titles=fb_titles):
+                    return candidate
     for rant in AI_RANT_EPISODES:
         if not is_topic_duplicate(rant["title"], rant["source_url"], posted_records=posted_records, fb_titles=fb_titles):
             return _rant_to_post(rant)
@@ -504,5 +496,4 @@ def select_next_ai_lab_post(
         if not is_topic_duplicate(pb["title"], pb["source_url"], posted_records=posted_records, fb_titles=fb_titles):
             return _playbook_to_post(pb)
 
-    day_idx = datetime.now(ZoneInfo("Asia/Bangkok")).timetuple().tm_yday
-    return _rant_to_post(AI_RANT_EPISODES[day_idx % len(AI_RANT_EPISODES)])
+    raise RuntimeError("No fresh AI topic available; refusing to repeat an episode")

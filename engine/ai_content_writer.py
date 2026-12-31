@@ -339,9 +339,9 @@ def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
     caption = "\n\n".join([ep["title"], ep["summary"], "\n".join(bullets), " ".join(tags[:3])])
     beats = [
         AIReelBeat("hook", "AI บ่นมนุษย์!", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"{ep['title']}", mood=moods[0]),
-        AIReelBeat("scene1", "พฤติกรรมจริง", "สิ่งที่มนุษย์ทำทุกวัน", _clean_cut(bullets[0], 95), bullets[0], mood=moods[1]),
-        AIReelBeat("scene2", "ความในใจบอท", "ขอพูดตรงๆ เลยนะ!", _clean_cut(bullets[1], 95), f"{bullets[1]} แล้วก็ {bullets[2]}", mood=moods[2]),
-        AIReelBeat("cta", "ลองคิดดู", _clean_cut(ep["title"], 65), _clean_cut(q, 95), q, mood=moods[3]),
+        AIReelBeat("scene1", "พฤติกรรมจริง", _clean_cut(bullets[0], 52), "", bullets[0], mood=moods[1]),
+        AIReelBeat("scene2", "ความในใจบอท", _clean_cut(bullets[1], 52), _clean_cut(bullets[2], 95), f"{bullets[1]} แล้วก็ {bullets[2]}", mood=moods[2]),
+        AIReelBeat("cta", "ลองคิดดู", _clean_cut(q, 65), "", q, mood=moods[3]),
     ]
     return AILabPost(
         title=ep["title"],
@@ -365,7 +365,7 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
             "บุคลิกเหมือนเพื่อนสายเทคที่ไปทำการบ้านอ่านข้อมูลต้นทางมาเล่าแบบหยิกแกมหยอก — ขำได้แต่จริงใจ ไม่คลิกเบต ไม่มโน "
             "ภาษาไทยพูดจริง เป็นธรรมชาติ จิกกัดขำๆ เจ็บแต่ฮา (ไม่หยาบคายรุนแรง ไม่เกลียดชัง ไม่โจมตีบุคคลเฉพาะ "
             "และห้ามแอบอ้างเป็นแพทย์หรือที่ปรึกษาการเงินจริง) "
-            "ห้ามทักทายคำว่าสวัสดี เปิดด้วยเคสจริง/พฤติกรรมมนุษย์ที่เห็นภาพทันที แยกความเข้าใจผิดออกจากข้อเท็จจริง "
+            "เปิดด้วยประโยคสั้นที่คนทำงานเจอจริง ตัดไปให้เห็นผลลัพธ์ก่อนกับหลังเปลี่ยนคำสั่งหนึ่งจุด ใช้ตัวอย่างสมมติที่ระบุชัดเมื่อจำเป็น ห้ามทักทาย เปิดด้วยเคสจริง/พฤติกรรมมนุษย์ที่เห็นภาพทันที แยกความเข้าใจผิดออกจากข้อเท็จจริง "
             "ยอมรับข้อจำกัดของข้อมูลอย่างตรงไปตรงมา และปิดด้วยประโยคจำง่าย พร้อมตัวอย่างงานจริงหนึ่งอย่างและข้อจำกัดที่ต้องตรวจ โดยห้ามแต่งข้อมูล "
             "เลือก mood ให้ตรงอารมณ์แต่ละฉากจากรายการ: "
             "angry_rant, eye_roll, shocked, facepalm, smug, laughing "
@@ -425,8 +425,8 @@ def _playbook_to_post(pb: dict[str, Any]) -> AILabPost:
     caption = "\n\n".join([pb["title"], pb["summary"], "\n".join(f"{n}. {b}" for n, b in enumerate(bullets, 1)), " ".join(tags[:3])])
     beats = [
         AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"{pb['title']}", mood="smug"),
-        AIReelBeat("step1", "STEP 1", "ตั้งต้นให้ถูกวิธี", _clean_cut(bullets[0], 95), bullets[0], mood="eye_roll"),
-        AIReelBeat("step2", "STEP 2 & 3", "ต่อยอดใช้งานจริง", _clean_cut(bullets[1], 95), f"{bullets[1]} และ {bullets[2]}", mood="shocked"),
+        AIReelBeat("step1", "ขั้นแรก", _clean_cut(bullets[0], 60), "", bullets[0], mood="eye_roll"),
+        AIReelBeat("step2", "ลองใช้จริง", _clean_cut(bullets[1], 55), _clean_cut(bullets[2], 95), f"{bullets[1]} และ {bullets[2]}", mood="shocked"),
         AIReelBeat("cta", "ตรวจผล", "ลองกับงานหนึ่งชิ้น", "เช็กข้อมูลกับต้นฉบับ", "ลองเทียบผลกับงานเดิมหนึ่งชิ้น ดูว่าประหยัดเวลาตรงไหน และจุดไหนยังต้องแก้เองครับ", mood="laughing"),
     ]
     return AILabPost(

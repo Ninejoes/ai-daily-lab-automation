@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import os
 import shutil
 import tempfile
@@ -31,7 +33,9 @@ def run_publish_pipeline(
     fonts_dir = repo_root / "assets" / "fonts"
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
 
-    slot_mode = "afternoon_prompt" if mode == "photo-prompt" else "morning_news"
+    hour = datetime.now(ZoneInfo("Asia/Bangkok")).hour
+    practical = mode == "photo-prompt" or (mode == "reel" and 15 <= hour < 18)
+    slot_mode = "afternoon_prompt" if practical else "morning_news"
     post = select_next_ai_lab_post(
         slot_mode=slot_mode,
         topic_prompt=topic_prompt,

@@ -39,8 +39,8 @@ jobs:
 
           # Bangkok ICT 09:00, 16:00, 20:00
           slot_specs_utc = [
-              (2, 0, "photo-news"),
-              (9, 0, "photo-prompt"),
+              (2, 0, "reel"),
+              (9, 0, "reel"),
               (13, 0, "reel"),
           ]
           candidates = []

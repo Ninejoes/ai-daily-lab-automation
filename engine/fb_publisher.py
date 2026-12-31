@@ -14,6 +14,41 @@ logger = logging.getLogger(__name__)
 GRAPH_VERSION = "v27.0"
 
 
+def _facebook_link(video, post, token, fallback="published"):
+    """Read-only lookup after upload. Never retry publishing for a link error."""
+    from urllib.parse import urljoin, urlsplit
+    import re
+    video, post = str(video or ""), str(post or "")
+    ids = list(dict.fromkeys(x for x in (video, post) if re.fullmatch(r"[0-9]+(?:_[0-9]+)?", x)))
+    if token and ids:
+        for attempt in range(3):
+            for obj in ids:
+                try:
+                    result = requests.get(
+                        f"https://graph.facebook.com/{GRAPH_VERSION}/{obj}",
+                        params={"fields": "permalink_url"},
+                        headers={"Authorization": f"Bearer {token}"}, timeout=5,
+                    )
+                    link = result.json().get("permalink_url") if result.ok else None
+                    if not link:
+                        continue
+                    url = urljoin("https://www.facebook.com/", link)
+                    parsed = urlsplit(url)
+                    if parsed.scheme == "https" and parsed.hostname in ("facebook.com", "www.facebook.com", "m.facebook.com") and parsed.path.strip("/"):
+                        return url
+                except (requests.RequestException, ValueError, TypeError, AttributeError):
+                    logger.warning("Facebook permalink lookup unavailable")
+            if attempt < 2:
+                time.sleep(3)
+    logger.warning("Facebook permalink unconfirmed, using fallback")
+    if video.isdigit():
+        return f"https://www.facebook.com/watch/?v={video}"
+    if re.fullmatch(r"[0-9]+_[0-9]+", post):
+        page, item = post.split("_")
+        return f"https://www.facebook.com/{page}/posts/{item}"
+    return fallback
+
+
 def _meta_safe_title(title: str, max_chars: int = 65, max_bytes: int = 180) -> str:
     cleaned = " ".join(title.replace(";", " ").replace("/", " ").split())
     out = ""
@@ -125,9 +160,9 @@ def publish_fb_reel(video_path: Path, post: AILabPost) -> str:
             logger.warning("Fallback /{page_id}/videos on %s failed (%s): %s", host, vr.status_code, vr.text[:250])
         if not (vr and vr.ok):
             raise RuntimeError(f"{last_err} | fallback={vr.status_code if vr else 'none'}: {vr.text[:200] if vr else ''}")
-        pid = vr.json().get("id")
+        vid = pid = vr.json().get("id")
 
-    return f"https://www.facebook.com/{pid}"
+    return _facebook_link(vid, pid, token)
 
 
 def notify_telegram_status(title: str, mode: str, fb_url: str) -> None:

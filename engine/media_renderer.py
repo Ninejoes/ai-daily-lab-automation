@@ -1405,6 +1405,95 @@ def _compose_studio_beat_bg(
     return canvas.convert("RGB")
 
 
+
+
+def _editorial_lines(canvas, text, font_path, x, y, width, height, size, color, center=False):
+    from PIL import ImageDraw, ImageFont
+    import unicodedata
+    draw = ImageDraw.Draw(canvas)
+    text = ' '.join((text or '').split())
+    for px in range(size, 23, -2):
+        font = ImageFont.truetype(str(font_path), px)
+        # Prefer complete phrases before splitting an unspaced Thai line.
+        if px > (40 if size >= 60 else 34) and any(font.getlength(word) > width - 10 for word in text.split()):
+            continue
+        lines, part = [], ''
+        for char in text:
+            if font.getlength(part + char) > width - 10 and not unicodedata.category(char).startswith('M'):
+                cut = part.rfind(' ')
+                if cut < len(part) * .55:
+                    cut = len(part)
+                lines.append(part[:cut].strip())
+                part = part[cut:].strip()
+            part += char
+        lines.append(part.strip())
+        step = int(px * 1.48)
+        if len(lines) > 1 and len(lines[-1]) < 5 and px > 36:
+            continue
+        if step * len(lines) <= height:
+            break
+    cap = max(1, height // step)
+    if len(lines) > cap:
+        lines = lines[:cap]
+        lines[-1] = lines[-1][:-3] + '…'
+    for j, line in enumerate(lines):
+        left = x + (width - font.getlength(line)) / 2 if center else x
+        top = y + (height - step * len(lines)) / 2 + j * step
+        box = font.getbbox(line)
+        draw.text((left, top + (step - box[3] - box[1]) / 2), line, font=font, fill=color)
+
+def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
+    from PIL import Image, ImageDraw, ImageOps
+    import math, unicodedata
+    beat = post.beats[idx]
+    font = fonts_dir / 'Kanit-Bold.ttf'
+    variant = (sum(map(ord, post.title)) + idx) % 3
+    n = len(env)
+    title = beat.headline or post.title
+    bullet = (beat.bullet or '').strip()
+    if bullet == title.strip():
+        bullet = ''
+    def label(*args):
+        _editorial_lines(base, args[0], font, *args[1:])
+    ink, accent, edge = '#f6fbff', '#63ffd8', '#071329'
+    base = Image.new('RGB',(1080,1920),edge)
+    d = ImageDraw.Draw(base)
+    for x in range(0,1080,60):
+        d.line((x,0,x,1920),fill='#132643')
+    for y in range(0,1920,60):
+        d.line((0,y,1080,y),fill='#132643')
+    d.polygon([(0,715),(1080,590),(1080,1140),(0,1265)],fill=['#304ebc','#6444bf','#006f80'][variant])
+    label('AI DAILY LAB    /    %02d' % (idx+1),94,170,800,74,42,accent)
+    label(title,90,260,810,330,90,ink)
+    left = variant == 1
+    label(bullet,480 if left else 94,745,412,355,52,ink)
+    bx = 44 if left else 508
+    chunks = _wrap_text(beat.spoken_script, ImageFont.truetype(str(font),48), 792, max_lines=200) or ['']
+    weights = [max(1, len(c)) for c in chunks]
+    ends = np.cumsum(weights) * n / sum(weights)
+    last = -1
+    for frame in range(n):
+        t = frame / fps
+        part = min(len(chunks)-1, int(np.searchsorted(ends, frame, side='right')))
+        if part != last:
+            layer = base.copy()
+            _editorial_lines(layer, chunks[part], font, 96, 1290, 804, 222, 48, ink, True)
+            last = part
+        out = layer.copy()
+        pen = ImageDraw.Draw(out)
+        bot = _draw_robot_character(mood=getattr(beat,'mood',None) or 'eye_roll',t=t,talk_level=float(env[frame]),out_size=(422,422)).convert('RGBA')
+        out.paste(bot,(bx,693+int(12*math.sin(3*t))),bot)
+        for k in range(28):
+            height = int(6 + (1+math.sin(k*.62+t*6))*13)
+            pen.line((97+29*k,1204-height,97+29*k,1204+height),fill=accent,width=7)
+        pen.rectangle((100, 1550, 100 + int(794 * (idx + (frame+1)/n) / len(post.beats)), 1555), fill=accent)
+        if (w, h) != out.size:
+            wide = Image.new('RGB', (w,h), edge)
+            small = ImageOps.contain(out, (w,h))
+            wide.paste(small, ((w-small.width)//2, (h-small.height)//2))
+            out = wide
+        yield out.tobytes()
+
 def render_ai_reel(
     *,
     post: AILabPost,
@@ -1443,33 +1532,6 @@ def render_ai_reel(
 
     # Step 2: Select canvas strictly by duration (< 180s -> 9:16, >= 180s -> 16:9)
     w, h, aspect = resolve_ai_video_dimensions(total_dur, force_aspect=force_aspect)
-    is_land = aspect == "16:9"
-    # Reserve the comic stage for conversational clips; keep demos and news in studio.
-    comedy = "บ่น" in (post.beats[0].tag or "") or "บ่น" in (post.category or "")
-    use_studio = is_land or not (style == "comic" or (style == "auto" and comedy))
-    if use_studio:
-        if is_land:
-            bot_w, bot_h = 620, 620
-            bot_x, bot_y = 1264, 210
-            bar_x0, bar_x1, bar_y0, bar_y1 = 0, w, h - 8, h
-        else:
-            bot_w, bot_h = 690, 640
-            bot_x, bot_y = (w - bot_w) // 2, 738
-            bar_x0, bar_x1, bar_y0, bar_y1 = 50, w - 50, 1612, 1622
-    else:
-        w, h, aspect = 1080, 1920, "9:16"
-        bot_w, bot_h = 840, 780
-        bot_x, bot_y = (w - bot_w) // 2, 536
-        bar_x0, bar_x1, bar_y0, bar_y1 = 62, w - 62, 1612, 1624
-
-    beat_bgs: list[np.ndarray] = []
-    for idx in range(len(post.beats)):
-        if use_studio:
-            bg_im = _compose_studio_beat_bg(post=post, beat_idx=idx, fonts_dir=fonts_dir, width=w, height=h, aspect=aspect)
-        else:
-            bg_im = _compose_comic_beat_bg(post=post, beat_idx=idx, fonts_dir=fonts_dir)
-        beat_bgs.append(np.asarray(bg_im, dtype=np.uint8))
-
     # Align and concatenate narration WAV cleanly to exact frame durations
     aligned_wavs: list[Path] = []
     for idx, (wav, env) in enumerate(zip(voice_paths, beat_envs)):
@@ -1519,36 +1581,9 @@ def render_ai_reel(
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
     assert proc.stdin is not None
 
-    global_frame = 0
-    for b_idx, (bg_arr, env, mood, accent_rgb) in enumerate(zip(beat_bgs, beat_envs, beat_moods, beat_accents)):
-        prev_bg = beat_bgs[b_idx - 1] if b_idx > 0 else None
-        n_f = len(env)
-        for f_i in range(n_f):
-            t_sec = global_frame / fps
-            if prev_bg is not None and f_i < fade_frames:
-                alpha = (f_i + 1) / (fade_frames + 1)
-                frame = ((1.0 - alpha) * prev_bg + alpha * bg_arr).astype(np.uint8)
-            else:
-                frame = bg_arr.copy()
-
-            # TRUE per-frame animated cartoon robot composited cleanly over studio stage
-            talk = float(env[f_i])
-            bot_rgba = np.asarray(_draw_robot_character(mood=mood, t=t_sec, talk_level=talk, out_size=(bot_w, bot_h)), dtype=np.uint8)
-            roi = frame[bot_y : bot_y + bot_h, bot_x : bot_x + bot_w]
-            a = bot_rgba[:, :, 3:4].astype(np.float32) * (1.0 / 255.0)
-            blended = bot_rgba[:, :, :3].astype(np.float32) * a + roi.astype(np.float32) * (1.0 - a)
-            frame[bot_y : bot_y + bot_h, bot_x : bot_x + bot_w] = blended.astype(np.uint8)
-
-            # Smooth timeline progress bar
-            frame[bar_y0:bar_y1, bar_x0:bar_x1] = (24, 34, 58)
-            prog = min(1.0, (global_frame + 1) / max(1, total_frames))
-            fill_x = bar_x0 + int((bar_x1 - bar_x0) * prog)
-            if fill_x > bar_x0:
-                frame[bar_y0:bar_y1, bar_x0:fill_x] = accent_rgb
-
-            proc.stdin.write(frame.tobytes())
-            global_frame += 1
-
+    for idx, env in enumerate(beat_envs):
+        for pixels in _motion_scene(post, idx, fonts_dir, env, fps, w, h):
+            proc.stdin.write(pixels)
     proc.stdin.close()
     ret = proc.wait()
     if ret != 0:

@@ -103,8 +103,6 @@ class AIDailyLabTests(unittest.TestCase):
         import numpy as np
         from engine.media_renderer import render_ai_reel
 
-        post = select_next_ai_lab_post(slot_mode="morning_news")
-
         def _fake_voice(_text: str, out_wav: Path) -> float:
             sr = 44100
             n = int(sr * 1.2)
@@ -120,6 +118,7 @@ class AIDailyLabTests(unittest.TestCase):
 
         repo_root = Path(__file__).resolve().parent.parent
         with tempfile.TemporaryDirectory() as tmp:
+            post = select_next_ai_lab_post(slot_mode="morning_news", history_path=Path(tmp) / "empty.json")
             out_mp4 = Path(tmp) / "test_reel.mp4"
             work_dir = Path(tmp) / "w"
             work_dir.mkdir(parents=True, exist_ok=True)
@@ -142,7 +141,8 @@ class AIDailyLabTests(unittest.TestCase):
         self.assertEqual(resolve_ai_video_dimensions(180.0), (1920, 1080, "16:9"))
         self.assertEqual(resolve_ai_video_dimensions(310.0), (1920, 1080, "16:9"))
 
-        post = select_next_ai_lab_post(slot_mode="morning_news")
+        with tempfile.TemporaryDirectory() as tmp:
+            post = select_next_ai_lab_post(slot_mode="morning_news", history_path=Path(tmp) / "empty.json")
         fonts_dir = Path(__file__).resolve().parent.parent / "assets" / "fonts"
         bg_9 = _compose_studio_beat_bg(post=post, beat_idx=0, fonts_dir=fonts_dir, width=1080, height=1920, aspect="9:16")
         bg_16 = _compose_studio_beat_bg(post=post, beat_idx=0, fonts_dir=fonts_dir, width=1920, height=1080, aspect="16:9")

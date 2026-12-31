@@ -274,8 +274,9 @@ class AILabPost:
 def _call_gemini_json(system_prompt: str, user_prompt: str, api_key: str) -> dict[str, Any] | None:
     if not api_key:
         return None
-    for model in GEMINI_MODELS:
+    for idx, model in enumerate(GEMINI_MODELS):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        read_timeout = 20 if idx == 0 else 28
         try:
             r = requests.post(
                 url,
@@ -283,10 +284,10 @@ def _call_gemini_json(system_prompt: str, user_prompt: str, api_key: str) -> dic
                     "contents": [{"parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]}],
                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.6},
                 },
-                timeout=45,
+                timeout=read_timeout,
             )
             if not r.ok:
-                logger.warning("Gemini (%s) HTTP %s", model, r.status_code)
+                logger.warning("Gemini (%s) HTTP %s; trying next fallback", model, r.status_code)
                 continue
             raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
             dec = json.JSONDecoder()

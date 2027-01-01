@@ -879,13 +879,166 @@ def _compose_comic_beat_bg(
     return canvas.convert("RGB")
 
 
+def _render_chat_ui_card(*, post: AILabPost, fonts_dir: Path, output_path: Path) -> Path:
+    """Layout 2: Viral dark-mode Chat Screenshot card (มนุษย์ vs AI!) — stops scrolling & feels human, not spam!"""
+    w, h = 1080, 1350
+    mood = getattr(post.beats[0], "mood", "eye_roll") if post.beats else "eye_roll"
+    th = _theme(mood)
+    accent: tuple[int, int, int] = th["accent"]  # type: ignore[assignment]
+    accent2: tuple[int, int, int] = th["accent2"]  # type: ignore[assignment]
+    ink = (10, 14, 26, 255)
+
+    canvas = Image.new("RGBA", (w, h), (11, 15, 25, 255))
+    d = ImageDraw.Draw(canvas)
+    # Subtle top glow
+    for y in range(280):
+        a = int(38 * (1 - y / 280))
+        d.line([(0, y), (w, y)], fill=(*accent, a))
+
+    f_title = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 42)
+    f_hook = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 30)
+    f_msg = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 29)
+    f_lbl = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 23)
+    f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 22)
+
+    # Top HOOK bar
+    d.rounded_rectangle([48, 42, 310, 96], radius=14, fill=(*accent, 255))
+    d.text((70, 50), "AI Daily Lab.", font=f_hook, fill=(10, 14, 26, 255))
+    d.text((336, 54), "แชทหลุดจริงที่ AI อยากบ่น!", font=f_hook, fill=(248, 250, 252, 255))
+
+    # Big scroll-stopping HOOK headline
+    hy = 128
+    for ln in _wrap_text(post.title, f_title, w - 96, max_lines=3):
+        d.text((48, hy), ln, font=f_title, fill=(255, 255, 255, 255))
+        hy += 56
+
+    # Realistic Dark-Mode Chat Window Container
+    wx0, wy0, wx1, wy1 = 48, max(hy + 22, 310), w - 48, 1210
+    d.rounded_rectangle([wx0, wy0, wx1, wy1], radius=32, fill=(17, 24, 39, 255), outline=(51, 65, 85, 255), width=3)
+    # Mac-style window header dots + chat name
+    for di, dc in enumerate(((239, 68, 68, 255), (250, 204, 21, 255), (34, 197, 94, 255))):
+        d.ellipse((wx0 + 28 + di * 28, wy0 + 26, wx0 + 46 + di * 28, wy0 + 44), fill=dc)
+    d.text((wx0 + 132, wy0 + 21), "Chat • มนุษย์ vs AI Bot (ออนไลน์)", font=f_lbl, fill=(148, 163, 184, 255))
+    d.line([(wx0 + 2, wy0 + 68), (wx1 - 2, wy0 + 68)], fill=(30, 41, 59, 255), width=2)
+
+    bullets = [b.strip() for b in (post.bullets or []) if b.strip()][:3]
+    cy = wy0 + 96
+    for i, btxt in enumerate(bullets):
+        is_human = (i % 2 == 0)
+        lines = _wrap_text(btxt, f_msg, 640, max_lines=3)
+        bh = len(lines) * 40 + 38
+        if is_human:
+            # Right-aligned human bubble (blue)
+            bx0, bx1 = wx1 - 40 - 700, wx1 - 40
+            d.rounded_rectangle([bx0, cy, bx1, cy + bh], radius=24, fill=(37, 99, 235, 255))
+            d.text((bx0, cy - 30), "คุณ (มนุษย์)", font=f_lbl, fill=(147, 197, 253, 255))
+            ty = cy + 18
+            for ln in lines:
+                d.text((bx0 + 26, ty), ln, font=f_msg, fill=(255, 255, 255, 255))
+                ty += 40
+        else:
+            # Left-aligned AI bot reply bubble + mini robot avatar!
+            av_sz = 72
+            bot_mini = _draw_robot_character(mood=mood, t=0.45, talk_level=0.65, out_size=(av_sz, av_sz))
+            d.ellipse((wx0 + 28, cy + 4, wx0 + 28 + av_sz, cy + 4 + av_sz), fill=(30, 41, 59, 255), outline=(*accent, 255), width=3)
+            canvas.alpha_composite(bot_mini, (wx0 + 28, cy + 4))
+            bx0, bx1 = wx0 + 116, wx0 + 116 + 700
+            d.rounded_rectangle([bx0, cy, bx1, cy + bh], radius=24, fill=(30, 41, 59, 255), outline=(*accent, 180), width=3)
+            d.text((bx0, cy - 30), "AI Bot", font=f_lbl, fill=(*accent, 255))
+            ty = cy + 18
+            for ln in lines:
+                d.text((bx0 + 26, ty), ln, font=f_msg, fill=(241, 245, 249, 255))
+                ty += 40
+        cy += bh + 54
+        if cy > wy1 - 120:
+            break
+
+    # Realistic bottom input box w/ prompt hook
+    d.rounded_rectangle([wx0 + 28, wy1 - 88, wx1 - 28, wy1 - 24], radius=30, fill=(30, 41, 59, 255), outline=(71, 85, 105, 255), width=2)
+    q_txt = (post.beats[-1].headline if post.beats else "พิมพ์ตอบในคอมเมนต์ได้เลย...")[:44]
+    d.text((wx0 + 54, wy1 - 72), q_txt, font=f_meta, fill=(148, 163, 184, 255))
+    d.ellipse((wx1 - 84, wy1 - 78, wx1 - 38, wy1 - 32), fill=(*accent2, 255))
+
+    d.text((48, h - 66), "AI Daily Lab.  •  เรื่องจริงที่มนุษย์ทำใส่ AI ทุกวัน", font=f_meta, fill=(*accent, 255))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(output_path, "PNG", optimize=True)
+    return output_path
+
+
+def _render_real_photo_rant_card(*, post: AILabPost, hero_photo: Path, fonts_dir: Path, output_path: Path) -> Path:
+    """Layout 3: Full-bleed REAL photo + tilted HOOK banner + mini robot reaction sticker corner!"""
+    w, h = 1080, 1350
+    mood = getattr(post.beats[0], "mood", "shocked") if post.beats else "shocked"
+    th = _theme(mood)
+    accent: tuple[int, int, int] = th["accent"]  # type: ignore[assignment]
+    ink = (10, 14, 26, 255)
+
+    with Image.open(hero_photo) as src:
+        canvas = ImageOps.fit(src.convert("RGB"), (w, h), method=Image.Resampling.LANCZOS).convert("RGBA")
+
+    # Dark editorial scrim top & bottom leaving the center photo vivid!
+    scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scrim)
+    for y in range(h):
+        if y < 440:
+            a = int(235 * (1 - y / 440) ** 0.85)
+        elif y > 820:
+            a = int(240 * ((y - 820) / (h - 820)) ** 0.8)
+        else:
+            a = 20
+        sd.line([(0, y), (w, y)], fill=(8, 12, 24, a))
+    canvas = Image.alpha_composite(canvas, scrim)
+    d = ImageDraw.Draw(canvas)
+
+    f_badge = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 28)
+    f_head = ImageFont.truetype(str((fonts_dir / "Kanit-Bold.ttf").resolve()), 48)
+    f_bul = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 26)
+    f_meta = ImageFont.truetype(str((fonts_dir / "Kanit-Medium.ttf").resolve()), 22)
+
+    d.rounded_rectangle([48, 44, 300, 98], radius=14, fill=(*accent, 255), outline=ink, width=4)
+    d.text((68, 52), "AI Daily Lab.", font=f_badge, fill=ink)
+    hy = 124
+    for ln in _wrap_text(post.title, f_head, w - 96, max_lines=3):
+        d.text((51, hy + 4), ln, font=f_head, fill=(0, 0, 0, 220))
+        d.text((48, hy), ln, font=f_head, fill=(255, 255, 255, 255))
+        hy += 62
+
+    # Bottom crisp summary card + mini robot reaction sticker overlapping right edge
+    bullets = [b.strip() for b in (post.bullets or []) if b.strip()][:2]
+    d.rounded_rectangle([48, 930, 820, 1248], radius=26, fill=(10, 16, 30, 238), outline=(*accent, 220), width=4)
+    by = 964
+    for b in bullets:
+        for ln in _wrap_text(f"• {b}", f_bul, 710, max_lines=2):
+            d.text((78, by), ln, font=f_bul, fill=(241, 245, 249, 255))
+            by += 38
+        by += 18
+    q_bot = (post.beats[-1].headline if post.beats else "")[:46]
+    if q_bot:
+        d.text((78, 1188), f"คำถาม: {q_bot}", font=f_meta, fill=(*accent, 255))
+
+    bot = _draw_robot_character(mood=mood, t=0.45, talk_level=0.72, out_size=(250, 236))
+    canvas.alpha_composite(bot, (812, 996))
+    d.text((48, h - 54), f"ที่มา: {post.source_name[:34]}", font=f_meta, fill=(203, 213, 225, 230))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(output_path, "PNG", optimize=True)
+    return output_path
+
+
 def _render_rant_photo_card(
     *,
     post: AILabPost,
     fonts_dir: Path,
     output_path: Path,
+    hero_photo: Path | None = None,
 ) -> Path:
-    """Vibrant 1080x1350 comic cartoon AI robot photo card for 'AI บ่นมนุษย์' posts."""
+    """Rotates cleanly between Chat UI Screenshot, Real-Photo Reaction Card, and Comic Robot Stage!"""
+    import hashlib
+    h_idx = int(hashlib.sha256((post.title or "").encode("utf-8")).hexdigest()[:6], 16) % 3
+    if hero_photo and hero_photo.is_file() and h_idx == 1:
+        return _render_real_photo_rant_card(post=post, hero_photo=hero_photo, fonts_dir=fonts_dir, output_path=output_path)
+    if h_idx != 2:
+        return _render_chat_ui_card(post=post, fonts_dir=fonts_dir, output_path=output_path)
+
     w, h = 1080, 1350
     mood = getattr(post.beats[0], "mood", "angry_rant") if post.beats else "angry_rant"
     th = _theme(mood)
@@ -965,7 +1118,7 @@ def render_ai_photo_card(
 ) -> Path:
     """Renders vibrant comic cartoon card for 'AI บ่นมนุษย์', or sleek Dark-Tech card for news."""
     if "บ่นมนุษย์" in (post.category or ""):
-        return _render_rant_photo_card(post=post, fonts_dir=fonts_dir, output_path=output_path)
+        return _render_rant_photo_card(post=post, fonts_dir=fonts_dir, output_path=output_path, hero_photo=hero_photo)
 
     w, h = 1080, 1350
     canvas = _draw_tech_grid_bg(w, h)
@@ -1495,7 +1648,7 @@ def _safe_short_label(text: str, limit: int = 24) -> str:
         return clean[:cut].strip()
 
 
-def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
+def _motion_scene(post, idx, fonts_dir, env, fps, w, h, hero_photo: Path | None = None):
     from PIL import Image, ImageDraw, ImageOps
     import hashlib, math
     beat = post.beats[idx]
@@ -1503,7 +1656,7 @@ def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     digest = int(hashlib.sha256(f"{post.title}|{idx}".encode("utf-8")).hexdigest()[:8], 16)
     theme_idx = (digest + datetime.now(ZoneInfo("Asia/Bangkok")).toordinal()) % len(_AI_LAB_THEMES)
     _, bg_top, bg_bot, primary, accent, card_bg, ink, note_bg = _AI_LAB_THEMES[theme_idx]
-    layout = idx % 4  # 0=Hook pill, 1=Before sticky note, 2=After board, 3=3-step puzzle stack
+    layout = idx % 4  # 0=Real-photo/Hook banner, 1=Chat screenshot bubble, 2=After real-photo insight, 3=3-step puzzle stack
     n = len(env)
     title = beat.headline or post.title
     bullet = (beat.bullet or '').strip()
@@ -1513,18 +1666,33 @@ def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     def label(*args):
         _editorial_lines(base, args[0], font, *args[1:])
 
-    base = ImageOps.colorize(Image.linear_gradient('L').resize((1080, 1920)), bg_bot, bg_top)
-    d = ImageDraw.Draw(base)
-    # Soft ambient geometric glow circles (3D-inspired depth matching Image 5)
-    glow = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((-120, 420, 560, 1100), fill=(255, 255, 255, 26))
-    gd.ellipse((620, 140, 1200, 720), fill=(*Image.new('RGB', (1, 1), accent).getpixel((0, 0)), 44))
-    gd.ellipse((100, 1080, 980, 1840), fill=(*Image.new('RGB', (1, 1), primary).getpixel((0, 0)), 54))
-    base = Image.alpha_composite(base.convert('RGBA'), glow).convert('RGB')
+    has_photo = bool(hero_photo and Path(hero_photo).is_file())
+    if has_photo and layout in (0, 2):
+        # REAL contextual / article photo full-bleed behind the robot & hook headline!
+        with Image.open(hero_photo) as src_ph:
+            bg_img = ImageOps.fit(src_ph.convert('RGB'), (1080, 1920), Image.Resampling.LANCZOS)
+        scrim = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(scrim)
+        for yy in range(1920):
+            if yy < 560:
+                al = int(218 * (1 - (yy / 560) * 0.45))
+            elif yy > 1180:
+                al = int(225)
+            else:
+                al = 115
+            sd.line([(0, yy), (1080, yy)], fill=(12, 14, 28, al))
+        base = Image.alpha_composite(bg_img.convert('RGBA'), scrim).convert('RGB')
+    else:
+        base = ImageOps.colorize(Image.linear_gradient('L').resize((1080, 1920)), bg_bot, bg_top)
+        glow = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse((-120, 420, 560, 1100), fill=(255, 255, 255, 26))
+        gd.ellipse((620, 140, 1200, 720), fill=(*Image.new('RGB', (1, 1), accent).getpixel((0, 0)), 44))
+        gd.ellipse((100, 1080, 980, 1840), fill=(*Image.new('RGB', (1, 1), primary).getpixel((0, 0)), 54))
+        base = Image.alpha_composite(base.convert('RGBA'), glow).convert('RGB')
     d = ImageDraw.Draw(base)
 
-    # Top-left clean brand mark "AI Daily Lab." with orange dot matching Image 5
+    # Top-left clean brand mark "AI Daily Lab." with orange dot
     f_brand = ImageFont.truetype(str(font), 38)
     bw = int(f_brand.getlength("AI Daily Lab"))
     d.text((74, 62), "AI Daily Lab", font=f_brand, fill=ink)
@@ -1536,30 +1704,39 @@ def _motion_scene(post, idx, fonts_dir, env, fps, w, h):
     mood = mood_map.get(raw_mood, raw_mood)
 
     if layout == 0:
-        # Beat 0: Hook headline + tilted bright orange pill highlight + robot below
-        label(title, 76, 168, 928, 280, 76, ink, True)
+        # Beat 0: Strong scroll-stopping HOOK stamp + giant headline + tilted orange highlight pill + robot!
+        hook_stamp = ("ถามจริง…", "อย่าเพิ่งเลื่อน!", "โดนจับได้!")[digest % 3]
+        f_hs = ImageFont.truetype(str(font), 34)
+        hsw = int(f_hs.getlength(hook_stamp)) + 52
+        d.rounded_rectangle((540 - hsw // 2, 134, 540 + hsw // 2, 200), radius=32, fill="#e11d48", outline="#ffffff", width=4)
+        d.text((540 - f_hs.getlength(hook_stamp) / 2, 141), hook_stamp, font=f_hs, fill="#ffffff")
+        label(title, 72, 224, 936, 260, 72, ink, True)
         if bullet:
-            pill = Image.new('RGBA', (820, 134), (0, 0, 0, 0))
+            pill = Image.new('RGBA', (860, 136), (0, 0, 0, 0))
             pd = ImageDraw.Draw(pill)
-            pd.rounded_rectangle((8, 12, 812, 122), radius=50, fill=accent)
-            _editorial_lines(pill, _safe_short_label(bullet, 30), font, 32, 18, 756, 98, 48, ink, True)
-            rot = pill.rotate(2.2, resample=Image.Resampling.BICUBIC, expand=True)
-            base.paste(rot, (540 - rot.width // 2, 468), rot)
-        bot_x, bot_y, bot_size = 290, 680, 500
+            pd.rounded_rectangle((8, 12, 852, 124), radius=50, fill=accent)
+            _editorial_lines(pill, _safe_short_label(bullet, 32), font, 32, 18, 796, 98, 46, ink, True)
+            rot = pill.rotate(2.0, resample=Image.Resampling.BICUBIC, expand=True)
+            base.paste(rot, (540 - rot.width // 2, 492), rot)
+        bot_x, bot_y, bot_size = (600, 770, 390) if has_photo else (290, 690, 490)
     elif layout == 1:
-        # Beat 1: Purple sticky-note "ก่อน" card with pushpin + red underline + thinking robot
-        note = Image.new('RGBA', (760, 560), (0, 0, 0, 0))
-        nd = ImageDraw.Draw(note)
-        nd.rounded_rectangle((22, 34, 738, 540), radius=34, fill=(10, 10, 24, 110))
-        nd.rounded_rectangle((12, 22, 728, 528), radius=34, fill=note_bg)
-        _editorial_lines(note, "ก่อน", font, 60, 70, 608, 124, 96, "#1f1833", True)
-        nd.line((195, 206, 545, 192), fill="#e11d48", width=13)
-        _editorial_lines(note, title, font, 54, 232, 632, 230, 54, "#1f1833", True)
-        # Orange pushpin
-        nd.ellipse((342, 0, 398, 56), fill=accent, outline="#ffffff", width=4)
-        rot = note.rotate(3.5, resample=Image.Resampling.BICUBIC, expand=True)
-        base.paste(rot, (540 - rot.width // 2, 178), rot)
-        bot_x, bot_y, bot_size = 320, 770, 440
+        # Beat 1: Dark-mode Chat UI Screenshot bubble (มนุษย์ vs AI!) instead of flat sticky note!
+        wx0, wy0, wx1, wy1 = 72, 168, 1008, 742
+        d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=34, fill=(17, 24, 39, 245), outline=(71, 85, 105), width=4)
+        for di, dc in enumerate(("#ef4444", "#facc15", "#22c55e")):
+            d.ellipse((wx0 + 28 + di * 28, wy0 + 24, wx0 + 46 + di * 28, wy0 + 42), fill=dc)
+        f_ch = ImageFont.truetype(str(font), 26)
+        d.text((wx0 + 128, wy0 + 18), "แชทจริง: มนุษย์ vs AI Bot", font=f_ch, fill="#94a3b8")
+        d.line((wx0 + 2, wy0 + 66, wx1 - 2, wy0 + 66), fill="#334155", width=2)
+        # Human blue bubble right
+        d.rounded_rectangle((220, wy0 + 114, wx1 - 36, wy0 + 340), radius=26, fill="#2563eb")
+        d.text((224, wy0 + 82), "คุณ (มนุษย์)", font=f_ch, fill="#93c5fd")
+        _editorial_lines(base, title, font, 248, wy0 + 132, 700, 186, 44, "#ffffff", False)
+        # AI reply bubble left
+        d.rounded_rectangle((wx0 + 36, wy0 + 402, 850, wy0 + 536), radius=26, fill="#1e293b", outline=accent, width=3)
+        d.text((wx0 + 40, wy0 + 368), "AI Bot ตอบกลับ", font=f_ch, fill=accent)
+        _editorial_lines(base, bullet or "เดี๋ยวนะครับ… ขอผมประมวลผลแป๊บ!", font, wx0 + 62, wy0 + 416, 720, 108, 36, "#f8fafc", False)
+        bot_x, bot_y, bot_size = 330, 774, 440
     elif layout == 2:
         # Beat 2: Clean cream card "หลัง" with purple & orange stacked pills + happy robot
         bot_x, bot_y, bot_size = 325, 162, 430
@@ -1621,8 +1798,7 @@ def render_ai_reel(
     output_path: Path,
     force_aspect: str | None = None,
 ) -> tuple[Path, float]:
-    """Renders animated talking cartoon AI robot video (auto 9:16 < 3 min, 16:9 >= 3 min)."""
-    _ = hero_photo  # Cartoon robot host is the animated star!
+    """Renders animated talking cartoon AI robot video blended with real contextual photos (auto 9:16 < 3 min, 16:9 >= 3 min)."""
     fps = 30
     fade_frames = 7  # smooth scene transition
     style = os.environ.get("AI_LAB_VISUAL_STYLE", "auto").strip().lower()
@@ -1700,7 +1876,7 @@ def render_ai_reel(
     assert proc.stdin is not None
 
     for idx, env in enumerate(beat_envs):
-        for pixels in _motion_scene(post, idx, fonts_dir, env, fps, w, h):
+        for pixels in _motion_scene(post, idx, fonts_dir, env, fps, w, h, hero_photo=hero_photo):
             proc.stdin.write(pixels)
     proc.stdin.close()
     ret = proc.wait()

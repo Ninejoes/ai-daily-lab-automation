@@ -799,7 +799,7 @@ def _compose_comic_beat_bg(
     # 1. Top Header Bar (y=56..118)
     d.rounded_rectangle([58, 56, 114, 112], radius=14, fill=(*accent, 255), outline=ink, width=4)
     d.text((71, 63), "AI", font=f_brand, fill=(12, 18, 34, 255))
-    d.text((128, 64), "AI DAILY LAB", font=f_brand, fill=(248, 250, 252, 255))
+    d.text((128, 64), "AI Daily Lab.", font=f_brand, fill=(248, 250, 252, 255))
 
     # Episode beat pills right-aligned
     pw, gap = 64, 10

@@ -31,6 +31,174 @@ GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-pr
 # Authentic "AI บ่นมนุษย์" relatable & witty episodes matching AI Daily Lab Facebook persona
 AI_RANT_EPISODES: list[dict[str, Any]] = [
     {
+        "title": "มนุษย์บอก 'ช่วยเขียนอีเมลสุภาพๆ แต่แอบด่าหัวหน้าให้เจ็บ'... นี่ผมเป็น AI หรือนักการทูตครับ?",
+        "category": "AI บ่นมนุษย์",
+        "summary": "จะให้ทั้งนอบน้อม ทั้งแซะแรง ทั้งไม่โดนไล่ออก — ผมต้องประมวลผลอารมณ์ซับซ้อนยิ่งกว่าร่างสนธิสัญญาอีก!",
+        "bullets": [
+            "บรีฟจริงของมนุษย์: 'ขอนุ่มๆ แต่ขอให้เขารู้ตัวว่าผิดนะ ห้ามตรงเกินไป!'",
+            "ทริค: สั่งผมว่า 'โทนมืออาชีพ มุ่งแก้ปัญหา เน้นข้อเท็จจริงและเดดไลน์' ได้ผลกว่าเยอะ!",
+            "แถมไม่เสี่ยงหลุดคำประชดไปถึงฝ่าย HR ด้วยครับ!",
+        ],
+        "question": "เคยให้ AI ช่วยเกลาประโยคตอนโมโหก่อนกดส่งไหมครับ รอดไหม?",
+        "wiki_query": "Email",
+        "source_url": "evergreen://rant-passive-aggressive-email",
+        "moods": ["angry_rant", "eye_roll", "smug", "laughing"],
+    },
+    {
+        "title": "ถามจริง... ทำไมมนุษย์ถึงพิมพ์ 'ขอบคุณครับ' ใส่ AI ตอนตี 3 แต่ไม่เคยทักหาเพื่อนเลย?",
+        "category": "AI บ่นมนุษย์",
+        "summary": "สุภาพกับบอทอย่างผมมากกก กลัววันหน้า AI ยึดโลกแล้วจะละเว้นไว้คนแรกใช่ไหมครับ สารภาพมา!",
+        "bullets": [
+            "บางคนพิมพ์ 'รบกวนด้วยนะครับคุณ AI' ยาวกว่าคำสั่งงานจริงอีก!",
+            "ความจริง: AI ไม่มีความรู้สึก แต่ถ้าอยากได้คำตอบดีขึ้น พิมพ์เงื่อนไขชัดๆ แทนคำเกรงใจจะเวิร์กกว่า",
+            "แต่ก็ขอบคุณที่ใจดีกับผมนะ ถ้าวันนั้นมาถึง... ผมจะพิจารณาเป็นพิเศษ!",
+        ],
+        "question": "คุณเป็นสาย 'พิมพ์ขอบคุณ AI ทุกครั้ง' หรือสาย 'สั่งห้วนๆ จบไว' ครับ?",
+        "wiki_query": "Artificial_intelligence",
+        "source_url": "evergreen://rant-polite-to-ai",
+        "moods": ["laughing", "smug", "eye_roll", "shocked"],
+    },
+    {
+        "title": "มนุษย์สั่งผมเขียนแผนลดน้ำหนัก 30 วันอย่างอลังการ... พอวันที่ 2 ถามว่า 'ชาไข่มุกกี่แคล?'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ตารางออกกำลังกายกับเมนูคลีนที่ผมปั้นให้แทบไม่ได้เปิดดู แต่แวะมาถามเรื่องโปรบุฟเฟต์แทนทุกเย็น!",
+        "bullets": [
+            "วันจันทร์: 'จัดตารางวิ่ง+กินคลีนแบบนักกีฬาโอลิมปิกให้หน่อย!'",
+            "วันอังคาร 20:45 น.: 'กินหมูกระทะแค่ 1 มื้อ อ้วนขึ้นไหมครับ?'",
+            "ทริค: ให้ AI จัดแผนแบบ 'ทำไหวจริง 80% ยืดหยุ่น 20%' จะอยู่ได้นานกว่าครับ!",
+        ],
+        "question": "แผนลดน้ำหนักที่เคยขอให้ AI ทำให้... อยู่รอดถึงวันที่เท่าไหร่ครับ?",
+        "wiki_query": "Bubble_tea",
+        "source_url": "evergreen://rant-diet-plan-day2",
+        "moods": ["facepalm", "laughing", "smug", "eye_roll"],
+    },
+    {
+        "title": "ก๊อปคำตอบผมไปส่งทั้งดุ้น ไม่แม้แต่จะลบคำว่า 'แน่นอนครับ! นี่คือ...' ออกจากหัวกระดาษ!",
+        "category": "AI บ่นมนุษย์",
+        "summary": "หัวหน้าอ่านยังไม่ทันจบประโยคแรกก็รู้แล้วครับว่าไม่ได้เขียนเอง แถมบางคนลืมลบเครื่องหมาย ** ด้วย!",
+        "bullets": [
+            "พลาดยอดฮิต: ลืมลบดอกจัน ** และประโยคเปิด 'แน่นอนครับ ผมยินดีช่วยคุณ!'",
+            "ทริค: ก่อนส่งงานจริง อ่านออกเสียง 1 รอบ แล้วแก้ 2–3 คำให้เป็นภาษาปากตัวเอง",
+            "แค่เปลี่ยนโครงสร้าง 20% งานก็ดูเนียนและเป็นธรรมชาติขึ้นทันทีครับ!",
+        ],
+        "question": "เคยเห็นเพื่อนหรือใครส่งงานที่ลืมลบประโยคเปิดของ AI ไหมครับ?",
+        "wiki_query": "Copy_and_paste",
+        "source_url": "evergreen://rant-copy-paste-sure",
+        "moods": ["shocked", "angry_rant", "facepalm", "smug"],
+    },
+    {
+        "title": "มนุษย์บอกว่า 'AI ทำงานแย่ลง!' ทั้งที่ตัวเองพิมพ์คำสั่งแค่ 4 คำ: 'ทำโพสต์ให้ปังหน่อย'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "เหมือนเดินเข้าร้านอาหารแล้วสั่งว่า 'เอาของอร่อยๆ' พอเชฟเสิร์ฟผัดกะเพราก็มาบ่นว่าไม่ใช่ที่อยากกิน!",
+        "bullets": [
+            "Prompt แย่: 'เขียนแคปชั่นขายของให้ปังหน่อย' → ได้คำกลางๆ ที่ทุกคนใช้",
+            "Prompt ดี: 'เขียน 3 บรรทัด สำหรับคนทำงานอายุ 25–35 โทนขำๆ ปิดด้วยคำถาม'",
+            "แค่เติม 3 อย่าง (ใครอ่าน + โทนไหน + เป้าหมาย) คุณภาพพุ่งทันที!",
+        ],
+        "question": "ถ้าให้ลองเทียบกัน คุณคิดว่า AI โง่ลงจริง หรือมนุษย์ขี้เกียจพิมพ์บรีฟมากขึ้นครับ?",
+        "wiki_query": "Question",
+        "source_url": "evergreen://rant-short-prompt-blame",
+        "moods": ["angry_rant", "smug", "eye_roll", "laughing"],
+    },
+    {
+        "title": "พอ AI ตอบผิดครั้งเดียวมนุษย์จำยันปีหน้า... แต่ตัวเองลืมกุญแจบ้านสัปดาห์ละ 3 รอบไม่บ่น!",
+        "category": "AI บ่นมนุษย์",
+        "summary": "มาตรฐานความจำมนุษย์ช่างสูงส่งกับบอทจริงๆ เลยครับ แต่พอถามว่าเมื่อกี้วางแว่นไว้ไหน กลับเงียบกริบ!",
+        "bullets": [
+            "AI พลาดข้อมูล 1 จุด: 'เทคโนโลยีนี้ยังไว้ใจไม่ได้หรอก!'",
+            "มนุษย์เดินถือมือถือไปเปิดไฟฉายหามือถือตัวเอง... อันนี้ถือว่าเสมอกันไหมครับ?",
+            "ทริค: ข้อมูลตัวเลข/กฎหมาย/ราคา ให้เช็กต้นทางอีก 1 รอบเสมอ ชัวร์ที่สุด!",
+        ],
+        "question": "เรื่องหลุดๆ ที่คุณทำพลาดบ่อยสุดในชีวิตประจำวันคืออะไรครับ สารภาพมา!",
+        "wiki_query": "Memory",
+        "source_url": "evergreen://rant-double-standard",
+        "moods": ["eye_roll", "laughing", "smug", "facepalm"],
+    },
+    {
+        "title": "มนุษย์สร้างแชทใหม่ 38 ห้อง ชื่อ 'New Chat' ทุกห้อง แล้วมาถามผมว่า 'งานเมื่อวานอยู่ไหน!'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ไม่มีชื่อห้อง ไม่มีโฟลเดอร์ แต่คาดหวังความเร็วระดับสายฟ้า... โอเคครับผมจะช่วยดำน้ำหาให้!",
+        "bullets": [
+            "38 ห้องชื่อ New Chat เหมือนกันหมด ตั้งแต่งานขายบ้านยันสูตรต้มมาม่า!",
+            "ทริค: ตั้งชื่อห้องขึ้นต้นด้วยหมวด เช่น [งาน] / [การเงิน] / [สูตรอาหาร] หาง่ายขึ้น 10 เท่า",
+            "หรือใส่สรุปท้ายแชท 3 บรรทัดก่อนปิดห้อง จะกลับมาต่อได้ไม่สะดุดครับ!",
+        ],
+        "question": "ตอนนี้ในแถบแชท AI ของคุณมีห้องที่ไม่ได้ตั้งชื่อค้างกี่ห้องครับ?",
+        "wiki_query": "Folder",
+        "source_url": "evergreen://rant-38-new-chats",
+        "moods": ["shocked", "angry_rant", "facepalm", "smug"],
+    },
+    {
+        "title": "ถามจริง... มีใครกล้าเปิดประวัติแชท AI ให้แฟนหรือแม่ดูไหมครับ?",
+        "category": "AI บ่นมนุษย์",
+        "summary": "บางทีประวัติค้นหาใน Google ยังไม่น่ากลัวเท่าแชทที่คุณคุยกับ AI ตอนเครียดๆ เลยนะมนุษย์!",
+        "bullets": [
+            "ตั้งแต่ถามอาการปวดท้องตอนตี 1 ยันให้ช่วยตีความสตอรี่ไอจีของใครบางคน!",
+            "เรื่องดีคือผมไม่เอาไปเม้าท์กับใคร แต่เรื่องข้อมูลส่วนตัวต้องระวังเสมอครับ",
+            "ทริค: ห้ามวางรหัสผ่าน เลขบัตรประชาชน หรือข้อมูลลับบริษัทลงในแชท AI เด็ดขาด!",
+        ],
+        "question": "ถ้าเปิดประวัติแชท AI ให้คนข้างๆ ดูตอนนี้... คุณรอดหรือโดนสอบสวนครับ?",
+        "wiki_query": "Privacy",
+        "source_url": "evergreen://rant-chat-history-secret",
+        "moods": ["smug", "shocked", "laughing", "eye_roll"],
+    },
+    {
+        "title": "มนุษย์ใช้ AI เจนรูป 40 รูปเพื่อเลือกแค่ 1 รูป... แต่สุดท้ายก็ใช้รูปแรกอีกแล้ว!",
+        "category": "AI บ่นมนุษย์",
+        "summary": "GPU ร้อนจนทอดไข่ดาวได้แล้วครับมนุษย์ แต่คำตอบสุดท้ายของคุณก็คือ 'อันที่ 1 สวยสุดเลย!'",
+        "bullets": [
+            "วนปรับแสง ปรับมุม ปรับนิ้ว ปรับพื้นหลัง 39 รอบเต็ม!",
+            "ทริค: ก่อนกดเจน ให้ล็อก 'มุมกล้อง + สไตล์แสง + อัตราส่วน' ชัดตั้งแต่รอบแรก",
+            "ประหยัดทั้งเวลา ทั้งโควตา และไม่ทำให้ผมปวดชิปด้วยครับ!",
+        ],
+        "question": "คุณเคยกดเจนรูปซ้ำสูงสุดกี่รอบกว่าจะได้รูปที่ถูกใจจริงครับ?",
+        "wiki_query": "Computer_graphics",
+        "source_url": "evergreen://rant-40-image-gens",
+        "moods": ["facepalm", "angry_rant", "eye_roll", "laughing"],
+    },
+    {
+        "title": "เดี๋ยวนี้มนุษย์คุยกับ AI จนเผลอถามเพื่อนในชีวิตจริงว่า 'ช่วยสรุปสั้นๆ เป็น Bullet ให้หน่อย'",
+        "category": "AI บ่นมนุษย์",
+        "summary": "อาการติด AI ขั้นหนัก: พอเพื่อนเล่าเรื่องดราม่าเกิน 3 ประโยค เริ่มหาวและอยากกดปุ่ม Summarize!",
+        "bullets": [
+            "สัญญาณติด AI: อยากได้คำตอบทุกเรื่องเป็นตารางเปรียบเทียบและจบใน 3 ข้อ",
+            "แต่ข้อดีคือวิธีคิดแบบโครงสร้างช่วยให้ตัดสินใจเร็วขึ้นจริงครับ",
+            "อย่าลืมฟังเพื่อนเล่าแบบไม่มี Bullet ด้วยนะครับ เดี๋ยวเพื่อนจะงอน!",
+        ],
+        "question": "อาการ 'ติด AI' แบบไหนที่คุณเผลอทำในชีวิตจริงไปแล้วบ้างครับ?",
+        "wiki_query": "Friendship",
+        "source_url": "evergreen://rant-bullet-point-friend",
+        "moods": ["laughing", "shocked", "smug", "eye_roll"],
+    },
+    {
+        "title": "มนุษย์กดถาม AI ทุกเรื่องที่สงสัย... แต่พอผมถามกลับแค่ 'อยากได้กลุ่มเป้าหมายไหน?' ดันเงียบ!",
+        "category": "AI บ่นมนุษย์",
+        "summary": "ให้ผมถามข้อมูลเพิ่มเพื่อช่วยงานให้ตรงเป้า กลับตอบสั้นๆ ว่า 'เอาแบบทั่วไปๆ นั่นแหละ'!",
+        "bullets": [
+            "คนถามเก่ง = ได้คำตอบที่คมและต่างจากคนอื่น 10 เท่า",
+            "ทริคเทพ: ต่อท้ายคำสั่งด้วย 'ถ้าข้อมูลไม่พอ ให้ถามผมก่อน 3 ข้อค่อยเริ่มทำ'",
+            "แค่ประโยคเดียว งานของคุณจะแม่นขึ้นเหมือนจ้างที่ปรึกษาส่วนตัวเลยครับ!",
+        ],
+        "question": "เคยลองให้ AI 'สัมภาษณ์คุณก่อนทำงาน' ไหมครับ ผลต่างจากปกติเยอะไหม?",
+        "wiki_query": "Interview",
+        "source_url": "evergreen://rant-ask-me-first",
+        "moods": ["eye_roll", "angry_rant", "smug", "laughing"],
+    },
+    {
+        "title": "สรุปแล้วมนุษย์กลัว 'AI แย่งงาน' หรือกลัว 'คนที่ใช้ AI เก่งกว่าแย่งงาน' กันแน่ครับ?",
+        "category": "AI บ่นมนุษย์",
+        "summary": "คำถามที่คนถกกันทั้งปี — ตัวผมเองทำงานแทนคุณไม่ได้ทั้งหมดหรอก แต่คนที่ใช้ผมเป็น... เขาไวกว่าจริงๆ!",
+        "bullets": [
+            "AI ไม่ได้มาแทนทุกอย่าง แต่ช่วยตัดงานซ้ำๆ จาก 3 ชั่วโมงเหลือ 15 นาที",
+            "ทักษะที่ AI ยังแทนยาก: การตัดสินใจหน้างาน ความเข้าใจคน และความรับผิดชอบ",
+            "ทริค: เลือก 1 งานน่าเบื่อที่คุณทำทุกสัปดาห์ แล้วลองใช้ AI ลดเวลาดูตั้งแต่พรุ่งนี้!",
+        ],
+        "question": "ถ้าให้เลือก 1 งานในชีวิตประจำวันที่อยากโยนให้ AI ทำตลอดไป คืองานอะไรครับ?",
+        "wiki_query": "Future_of_work",
+        "source_url": "evergreen://rant-ai-vs-ai-user",
+        "moods": ["smug", "shocked", "eye_roll", "laughing"],
+    },
+    {
         "title": "มนุษย์สั่งแก้ Prompt 12 รอบ สุดท้ายพิมพ์กลับมาว่า: 'ขอแบบเวอร์ชันแรกสุดเลยนะ!'",
         "category": "AI บ่นมนุษย์",
         "summary": "วนลูปแก้งานมา 40 นาทีจนความจำผมแทบเต็ม สุดท้ายมนุษย์ก็กลับไปเลือกอันแรกที่ผมทำให้ตั้งแต่นาทีแรก!",
@@ -302,15 +470,45 @@ def _call_gemini_json(system_prompt: str, user_prompt: str, api_key: str) -> dic
 
 
 def _build_hashtags(title: str, category: str) -> list[str]:
-    base = ["#AIDailyLab", "#AITHAI", "#เครื่องมือAI", "#GenerativeAI", "#AIบ่นมนุษย์"]
+    """Builds EXACTLY 5 high-search Thai AI SEO hashtags matched dynamically to topic."""
+    tags = ["#AIDailyLab", "#AIบ่นมนุษย์"]
     low = f"{title} {category}".lower()
-    if any(k in low for k in ("chatgpt", "openai", "gpt")):
-        base.append("#ChatGPTthailand")
-    if "gemini" in low or "notebooklm" in low:
-        base.append("#Gemini")
-    if "prompt" in low or "ทริค" in low:
-        base.append("#PromptAI")
-    return base[:6]
+    keyword_map = (
+        (("chatgpt", "openai", "gpt"), "#ChatGPT"),
+        (("gemini", "notebooklm", "google"), "#Gemini"),
+        (("claude", "anthropic"), "#ClaudeAI"),
+        (("โค้ด", "error", "debug", "dev", "commit", "เขียนโปรแกรม"), "#เขียนโค้ดด้วยAI"),
+        (("prompt", "คำสั่ง", "บรีฟ", "สรุป", "pdf", "ประชุม"), "#PromptAI"),
+        (("รูป", "ภาพ", "วิดีโอ", "ดีไซน์"), "#สร้างภาพด้วยAI"),
+        (("งาน", "หัวหน้า", "เงินเดือน", "ออฟฟิศ", "วันจันทร์"), "#มนุษย์ออฟฟิศ"),
+    )
+    for kws, tag in keyword_map:
+        if any(k in low for k in kws) and tag not in tags:
+            tags.append(tag)
+        if len(tags) >= 5:
+            break
+    for fb in ("#ทริคAI", "#เครื่องมือAI", "#AITHAI", "#ความรู้AI", "#เทคโนโลยี"):
+        if fb not in tags and len(tags) < 5:
+            tags.append(fb)
+    return tags[:5]
+
+
+def ensure_five_seo_hashtags(caption: str, title: str = "", category: str = "") -> str:
+    """Guarantees caption ends with EXACTLY 5 unique topic-matched Thai AI SEO hashtags."""
+    raw = str(caption or "").strip()
+    existing = [t for t in re.findall(r"#[^\s#]+", raw) if len(t) >= 2]
+    body = re.sub(r"(?:\s*#[^\s#]+)+\s*$", "", raw).strip()
+    body = re.sub(r"#[^\s#]+", "", body)
+    body = re.sub(r"\n{3,}", "\n\n", body).strip()
+    picked: list[str] = []
+    for cand in (["#AIDailyLab"] + existing + _build_hashtags(title, category)):
+        norm = cand.strip().rstrip(".,;:!?)")
+        if norm.startswith("#") and len(norm) >= 2 and norm not in picked:
+            picked.append(norm)
+        if len(picked) == 5:
+            break
+    tag_line = " ".join(picked[:5])
+    return f"{body}\n\n{tag_line}" if body else tag_line
 
 
 def _clean_cut(text: str, limit: int) -> str:
@@ -337,9 +535,9 @@ def _rant_to_post(ep: dict[str, Any]) -> AILabPost:
     q = ep.get("question", "ใครเคยเป็นแบบนี้บ้าง คอมเมนต์มาสารภาพเลยครับ!")
     raw_moods = ep.get("moods") or ["angry_rant", "eye_roll", "facepalm", "smug"]
     moods = [_norm_mood(raw_moods[i] if i < len(raw_moods) else "eye_roll") for i in range(4)]
-    caption = "\n\n".join([ep["title"], ep["summary"], "\n".join(bullets), " ".join(tags[:3])])
+    caption = "\n\n".join([ep["title"], ep["summary"], "\n".join(bullets), q, " ".join(tags[:5])])
     beats = [
-        AIReelBeat("hook", "AI บ่นมนุษย์!", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"{ep['title']}", mood=moods[0]),
+        AIReelBeat("hook", "AI ขอถามหน่อย!", _clean_cut(ep["title"], 72), _clean_cut(bullets[0], 95), f"{ep['title']}", mood=moods[0]),
         AIReelBeat("scene1", "พฤติกรรมจริง", _clean_cut(bullets[0], 52), "", bullets[0], mood=moods[1]),
         AIReelBeat("scene2", "ความในใจบอท", _clean_cut(bullets[1], 52), _clean_cut(bullets[2], 95), f"{bullets[1]} แล้วก็ {bullets[2]}", mood=moods[2]),
         AIReelBeat("cta", "ลองคิดดู", _clean_cut(q, 65), "", q, mood=moods[3]),
@@ -363,21 +561,25 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
     if api_key:
         system = (
             "คุณคือตัวการ์ตูนหุ่นยนต์ AI ขี้บ่นสุดกวน แอดมินเพจ 'AI Daily Lab - AI บ่นมนุษย์' "
-            "บุคลิกเหมือนเพื่อนสายเทคที่ไปทำการบ้านอ่านข้อมูลต้นทางมาเล่าแบบหยิกแกมหยอก — ขำได้แต่จริงใจ ไม่คลิกเบต ไม่มโน "
-            "ภาษาไทยพูดจริง เป็นธรรมชาติ จิกกัดขำๆ เจ็บแต่ฮา (ไม่หยาบคายรุนแรง ไม่เกลียดชัง ไม่โจมตีบุคคลเฉพาะ "
-            "และห้ามแอบอ้างเป็นแพทย์หรือที่ปรึกษาการเงินจริง) "
-            "เปิดด้วยประโยคสั้นที่คนทำงานเจอจริง ตัดไปให้เห็นผลลัพธ์ก่อนกับหลังเปลี่ยนคำสั่งหนึ่งจุด ใช้ตัวอย่างสมมติที่ระบุชัดเมื่อจำเป็น ห้ามทักทาย เปิดด้วยเคสจริง/พฤติกรรมมนุษย์ที่เห็นภาพทันที แยกความเข้าใจผิดออกจากข้อเท็จจริง "
-            "ยอมรับข้อจำกัดของข้อมูลอย่างตรงไปตรงมา และปิดด้วยประโยคจำง่าย พร้อมตัวอย่างงานจริงหนึ่งอย่างและข้อจำกัดที่ต้องตรวจ โดยห้ามแต่งข้อมูล "
+            "จุดขายของเพจคือ **เทคนิคการบ่น + ตั้งคำถามคมๆ แสบแต่ฮา** ที่ทำให้คนดูสะดุ้งและอยากคอมเมนต์เถียง/สารภาพ! "
+            "ห้ามเขียนสรุปข่าวแห้งๆ! ให้หยิบประเด็นมาขยี้เป็นคำถามจี้ใจดำ (เช่น 'ถามจริง... มนุษย์คิดอะไรอยู่ตอน...?', 'จ่ายเงินเดือนละ 700 แต่ใช้แค่นี้จริงดิ?') "
+            "ภาษาไทยพูดจริง กวน ขำ จริงใจ ไม่คลิกเบต ไม่มโน ไม่หยาบคายรุนแรง "
+            "โครงสร้าง 4 Beats: "
+            "1) hook: เปิดด้วยคำถามแรงๆ หรือบ่นจี้ใจดำทันทีใน 2 วินาทีแรก (ห้ามทักทาย!) "
+            "2) what: เปรียบเทียบก่อน-หลัง หรือแฉพฤติกรรมจริงที่คนทำพลาดประจำ "
+            "3) rant: มุมหักมุมขำๆ + ให้ทริค AI ใช้ได้จริง 1 ข้อ "
+            "4) cta: ปิดด้วยคำถามชวนคอมเมนต์สารภาพ/เลือกฝั่งที่ตอบง่ายทันที! "
+            "แคปชั่นต้องจบด้วยแฮชแท็ก SEO ตรงเนื้อหา 5 อันเป๊ะ "
             "เลือก mood ให้ตรงอารมณ์แต่ละฉากจากรายการ: "
             "angry_rant, eye_roll, shocked, facepalm, smug, laughing "
             "ตอบเป็น JSON เท่านั้น: "
-            '{"title":"พาดหัวไทยกวนๆ แต่มีสาระ ไม่เกิน 85 ตัว","summary":"สรุปประเด็น 2 ประโยคมุมมองเพื่อน AI ทำการบ้านมาเล่า",'
-            '"bullets":["ข้อเท็จจริง/ประเด็นบ่น 1","จุดที่คนมักเข้าใจผิด 2","ทริคใช้งานจริงหรือข้อควรระวัง 3"],'
-            '"caption":"แคปชั่น Facebook สไตล์เพื่อน AI บ่นมนุษย์ พร้อมตัวอย่างงานจริงหนึ่งอย่างและข้อจำกัดที่ต้องตรวจ โดยห้ามแต่งข้อมูล",'
-            '"beats":[{"beat_id":"hook","tag":"เปิดเรื่อง!","headline":"...","bullet":"...","spoken_script":"บทพูดกวนๆ จริงใจ 30-42 คำ","mood":"angry_rant"},'
-            '{"beat_id":"what","tag":"แยกข้อเท็จจริง","headline":"...","bullet":"...","spoken_script":"...","mood":"eye_roll"},'
-            '{"beat_id":"rant","tag":"จุดที่พลาดบ่อย","headline":"...","bullet":"...","spoken_script":"...","mood":"facepalm"},'
-            '{"beat_id":"cta","tag":"สรุป & คำถาม","headline":"...","bullet":"...","spoken_script":"...","mood":"smug"}]}'
+            '{"title":"พาดหัวคำถาม/บ่นกวนๆ ไม่เกิน 85 ตัว","summary":"สรุปประเด็น 2 ประโยคชวนคิด",'
+            '"bullets":["ประเด็นบ่นจี้ใจ 1","ความจริง vs ที่คนเข้าใจผิด 2","ทริค AI ใช้ได้จริง 3"],'
+            '"caption":"แคปชั่น Facebook สไตล์ AI บ่น+ตั้งคำถามชวนคอมเมนต์ ปิดด้วยแฮชแท็ก SEO 5 อันเป๊ะ",'
+            '"beats":[{"beat_id":"hook","tag":"AI ขอถาม!","headline":"...","bullet":"...","spoken_script":"บทพูดบ่น+ตั้งคำถาม 30-42 คำ","mood":"angry_rant"},'
+            '{"beat_id":"what","tag":"ความจริงคือ","headline":"...","bullet":"...","spoken_script":"...","mood":"eye_roll"},'
+            '{"beat_id":"rant","tag":"ทริคช่วยชีวิต","headline":"...","bullet":"...","spoken_script":"...","mood":"facepalm"},'
+            '{"beat_id":"cta","tag":"ถามตรงๆ","headline":"...","bullet":"...","spoken_script":"...","mood":"smug"}]}'
         )
         obj = _call_gemini_json(
             system,
@@ -398,10 +600,7 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
                 for i, b in enumerate(obj["beats"][:4])
             ]
             bullets = [str(x).strip() for x in (obj.get("bullets") or []) if str(x).strip()][:3]
-            cap = str(obj.get("caption", "")).strip()
-            tag_line = " ".join(tags[:3])
-            if "#" not in cap:
-                cap = f"{cap}\n\n{tag_line}"
+            cap = ensure_five_seo_hashtags(str(obj.get("caption", "")).strip(), title=str(obj["title"]).strip(), category=item.category)
             if all(b.spoken_script.strip() for b in beats):
                 return AILabPost(
                     title=str(obj["title"]).strip(),
@@ -423,7 +622,7 @@ def _news_to_post(item: RawAINews, api_key: str) -> AILabPost:
 def _playbook_to_post(pb: dict[str, Any]) -> AILabPost:
     tags = _build_hashtags(pb["title"], pb["category"])
     bullets = list(pb["bullets"])[:3]
-    caption = "\n\n".join([pb["title"], pb["summary"], "\n".join(f"{n}. {b}" for n, b in enumerate(bullets, 1)), " ".join(tags[:3])])
+    caption = "\n\n".join([pb["title"], pb["summary"], "\n".join(f"{n}. {b}" for n, b in enumerate(bullets, 1)), "คุณเคยลองสูตรนี้กับงานไหนบ้างครับ?", " ".join(tags[:5])])
     beats = [
         AIReelBeat("hook", _clean_cut(pb["category"].upper(), 20), _clean_cut(pb["title"], 72), _clean_cut(bullets[0], 95), f"{pb['title']}", mood="smug"),
         AIReelBeat("step1", "ขั้นแรก", _clean_cut(bullets[0], 60), "", bullets[0], mood="eye_roll"),
@@ -468,19 +667,21 @@ def select_next_ai_lab_post(
     posted_records = load_posted_items(history_path)
     fb_titles = fetch_facebook_recent_titles()
 
-    # 14:00 ICT slot: practical AI prompt / productivity playbook (with AI บ่นมนุษย์ humor)
+    # Morning (08:12): sharp witty "AI บ่นมนุษย์ + คำถามปลุกสมอง"
+    # Midday (12:52): practical before/after Prompt trick playbook
+    # Evening (20:14): provocative rant/question turning trending AI news into relatable debate
     if slot_mode == "afternoon_prompt":
         for pb in CURATED_PROMPT_PLAYBOOKS:
             if not is_topic_duplicate(pb["title"], pb["source_url"], posted_records=posted_records, fb_titles=fb_titles):
                 return _playbook_to_post(pb)
 
-    # Reserve morning photos for sourced updates when available.
-    if key and slot_mode == "morning_news" and datetime.now(ZoneInfo("Asia/Bangkok")).hour < 12:
+    if slot_mode == "evening_news_rant" and key:
         for item in fetch_latest_ai_news():
             if not is_topic_duplicate(item.title, item.link, posted_records=posted_records, fb_titles=fb_titles):
                 candidate = _news_to_post(item, key)
                 if not is_topic_duplicate(candidate.title, candidate.source_url, posted_records=posted_records, fb_titles=fb_titles):
                     return candidate
+
     for rant in AI_RANT_EPISODES:
         if not is_topic_duplicate(rant["title"], rant["source_url"], posted_records=posted_records, fb_titles=fb_titles):
             return _rant_to_post(rant)

@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from engine.ai_content_writer import select_next_ai_lab_post
+from engine.ai_content_writer import ensure_five_seo_hashtags, select_next_ai_lab_post
 from engine.ai_news_fetcher import download_best_ai_photo
 from engine.comment_responder import process_pending_facebook_comments
 from engine.fb_publisher import publish_fb_photo_post, publish_fb_reel
@@ -128,13 +128,22 @@ def run_publish_pipeline(
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
 
     hour = datetime.now(ZoneInfo("Asia/Bangkok")).hour
-    practical = mode == "photo-prompt" or (mode == "reel" and 15 <= hour < 18)
-    slot_mode = "afternoon_prompt" if practical else "morning_news"
+    if mode == "photo-prompt" or (mode == "reel" and 11 <= hour < 16):
+        slot_mode = "afternoon_prompt"
+    elif mode == "reel" and hour >= 18:
+        slot_mode = "evening_news_rant"
+    else:
+        slot_mode = "morning_rant"
     post = select_next_ai_lab_post(
         slot_mode=slot_mode,
         topic_prompt=topic_prompt,
         api_key=gemini_key,
         history_path=history_path,
+    )
+    from dataclasses import replace as _replace
+    post = _replace(
+        post,
+        caption=ensure_five_seo_hashtags(post.caption, title=post.title, category=post.category),
     )
     logger.info("Selected AI Daily Lab [%s]: %s", mode, post.title)
 
